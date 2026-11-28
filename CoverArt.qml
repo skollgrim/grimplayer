@@ -1269,7 +1269,10 @@ Item {
             maskEnabled: true
             maskSource: artMask
             maskThresholdMin: 0.5
-            maskSpreadAtMin: 0.02
+            // The mask rectangle's corner is already antialiased. A near-zero
+            // spread turned that ramp back into a hard cut and the corners
+            // stair-stepped; a full spread keeps the smooth edge.
+            maskSpreadAtMin: 1.0
         }
         // Nothing to show and no placeholder wanted: the frame must not paint its
         // background-coloured slab over the pane either, so the corner stays bare.
@@ -1420,6 +1423,10 @@ Item {
         anchors.fill: parent
         visible: false
         layer.enabled: true
+        // The effect samples this texture rather than the item directly, so it
+        // has to be filtered on the way out or the rounded edge is lost before
+        // the mask's own smoothing can do anything with it.
+        layer.smooth: true
 
         Rectangle {
             anchors.fill: parent
