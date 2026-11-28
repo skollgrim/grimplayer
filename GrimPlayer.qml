@@ -915,10 +915,11 @@ Item {
     // there is one, which is what keeps the two in step.
     readonly property var albumViewAlbum: albumIndex >= 0 && albumIndex < albumList.length
         ? albumList[albumIndex] : null
-    readonly property string albumViewTitle: root.albumTitleText(
-        root.albumViewAlbum, root.artistList[root.artistIndex], prefs.albumInfo)
-    readonly property string albumViewDetail: root.albumDetailText(
-        root.albumViewAlbum, root.artistList[root.artistIndex], prefs.albumInfo)
+    readonly property var albumViewArtist: root.artistList[root.artistIndex]
+    readonly property string albumViewTitle: root.albumNameText(root.albumViewAlbum)
+    readonly property string albumViewArtistName: root.artistNameText(root.albumViewArtist)
+    readonly property string albumViewYear: root.albumYearText(root.albumViewAlbum)
+    readonly property string albumViewDuration: root.albumDurationText(root.albumViewAlbum)
 
     // The record that is playing, read from MPD's own location map rather than
     // from the browser's selection. The lyrics view's companion column shows
@@ -948,10 +949,10 @@ Item {
         if (!loc || root.playingAlbumTracks.length === 0) return -1
         return Math.max(0, Math.min(loc.track, root.playingAlbumTracks.length - 1))
     }
-    readonly property string playingAlbumTitle: root.albumTitleText(
-        root.playingAlbum, root.playingArtist, prefs.albumInfo)
-    readonly property string playingAlbumDetail: root.albumDetailText(
-        root.playingAlbum, root.playingArtist, prefs.albumInfo)
+    readonly property string playingAlbumTitle: root.albumNameText(root.playingAlbum)
+    readonly property string playingArtistName: root.artistNameText(root.playingArtist)
+    readonly property string playingAlbumYear: root.albumYearText(root.playingAlbum)
+    readonly property string playingAlbumDuration: root.albumDurationText(root.playingAlbum)
     readonly property string albumViewEmptyText: {
         if (!root.mpd) return "Waiting for MPD…"
         if (!root.mpd.connected)
@@ -1385,8 +1386,9 @@ Item {
         : (prefs.lyricsDim === "strong" ? 0.5 : 0.7)
 
     // The header above the lyrics. Both surfaces read the same metadata but
-    // decide for themselves which pieces to show, one switch per piece. The
-    // header sits outside the Flickable in both, so the details stay put while
+    // decide for themselves which pieces to show, one switch per piece. Karaoke
+    // alone can add the track's own length; the reading view has no such row.
+    // The header sits outside the Flickable in both, so the details stay put while
     // the words scroll.
     readonly property string lyricsTrackTitle: (mpd && mpd.current && (mpd.current.Title || mpd.current.file))
         ? (mpd.current.Title || mpd.current.file) : ""
@@ -1394,6 +1396,11 @@ Item {
         ? (mpd.current.Artist || mpd.current.AlbumArtist) : ""
     readonly property string lyricsTrackAlbum: (mpd && mpd.current && mpd.current.Album)
         ? mpd.current.Album : ""
+    // The strip already knows how long the playing file is. Reuse that clock
+    // rather than the library's copy, so a track playing from a file MPD has not
+    // scanned still gets a length; zero means there is nothing to write.
+    readonly property string lyricsTrackDuration: root.duration > 0
+        ? root.formatTime(root.duration) : ""
     readonly property bool lyricsHeaderTitleVisible: root.karaokeView
         ? prefs.karaokeInfoTitle : prefs.lyricsInfoTitle
     readonly property bool lyricsHeaderArtistVisible: (root.karaokeView
@@ -1402,9 +1409,21 @@ Item {
     readonly property bool lyricsHeaderAlbumVisible: (root.karaokeView
         ? prefs.karaokeInfoAlbum : prefs.lyricsInfoAlbum)
         && root.lyricsTrackAlbum !== ""
-    // Karaoke reads its header from further away, so its type is a little larger
-    // than the reading view's; the ratio keeps the same hierarchy between rows.
-    readonly property real lyricsHeaderScale: root.karaokeView ? 1.25 : 1
+    readonly property bool lyricsHeaderDurationVisible: root.karaokeView
+        && prefs.karaokeInfoDuration && root.lyricsTrackDuration !== ""
+    // The reading view's header keeps its theme-derived size. Karaoke's header
+    // now borrows album view's detail look instead: the same style, the same
+    // pixel size, the same muted rows and the same short gap above the words.
+    readonly property real lyricsHeaderScale: 1
+
+    readonly property var lyricsDetailStyle: prefs.albumDetailStyle
+    readonly property bool lyricsDetailLabel: root.lyricsDetailStyle === "label"
+        || root.lyricsDetailStyle === "heading"
+    readonly property bool lyricsDetailHeading: root.lyricsDetailStyle === "heading"
+    readonly property int lyricsDetailTitleFont: Math.max(6,
+        Math.round(prefs.albumInfoSize * prefs.uiScale))
+    readonly property int lyricsDetailRowFont: Math.max(6,
+        Math.round((prefs.albumInfoSize - 1) * prefs.uiScale))
 
     // The current line's colour. The cover accent is used when it is readable
     // on the panel's ground; otherwise the foreground ink takes over, so a
@@ -2040,30 +2059,27 @@ Item {
         return m === 0 ? h + " hr" : h + " hr " + m + " min"
     }
 
-    // The first line above the titles. Album view and the lyrics companion both
-    // read it, so the two surfaces name a record the same way. "artist" puts the
-    // artist on that line on its own; every other mode uses the album's name.
-    function albumTitleText(album, artist, info) {
-        if (!album || info === "off") return ""
-        if (info === "artist") return artist && artist.name ? artist.name : ""
-        return album.name || ""
+    // The pieces of the album caption. Each has its own switch now, so the panel
+    // hands AlbumView the words and lets it decide which rows to draw. Helpers
+    // stay here because the library shape belongs to the panel, not the view.
+    function albumNameText(album) {
+        return album && album.name ? album.name : ""
     }
 
-    // The second line: what is left once the chosen info has been split between
-    // the two rows. "both" puts the artist under the album; "full" adds the year
-    // and running time that the library actually carries.
-    function albumDetailText(album, artist, info) {
-        if (!album || info === "off" || info === "title" || info === "artist") return ""
-        if (info === "both") return artist && artist.name ? artist.name : ""
-        var parts = []
-        if (artist && artist.name) parts.push(artist.name)
-        if (album.year) parts.push(String(album.year))
+    function artistNameText(artist) {
+        return artist && artist.name ? artist.name : ""
+    }
+
+    function albumYearText(album) {
+        return album && album.year ? String(album.year) : ""
+    }
+
+    function albumDurationText(album) {
+        if (!album) return ""
         var tracks = album.tracks || []
         var total = 0
         for (var i = 0; i < tracks.length; i++) total += Number(tracks[i].duration) || 0
-        var running = root.formatAlbumDuration(total)
-        if (running !== "") parts.push(running)
-        return parts.join(" · ")
+        return root.formatAlbumDuration(total)
     }
 
     // "2024 - Little Weight", or the bare name for an album MPD has no Date tag
@@ -2195,9 +2211,18 @@ Item {
                         ? root.trackIndex : root.playingAlbumTrackIndex
                     albumTitle: root.albumView
                         ? root.albumViewTitle : root.playingAlbumTitle
-                    albumDetail: root.albumView
-                        ? root.albumViewDetail : root.playingAlbumDetail
-                    showCaption: prefs.albumInfo !== "off"
+                    albumArtist: root.albumView
+                        ? root.albumViewArtistName : root.playingArtistName
+                    albumYear: root.albumView
+                        ? root.albumViewYear : root.playingAlbumYear
+                    albumDuration: root.albumView
+                        ? root.albumViewDuration : root.playingAlbumDuration
+                    showAlbumTitle: prefs.albumInfoTitle
+                    showArtist: prefs.albumInfoArtist
+                    showYear: prefs.albumInfoYear
+                    showDuration: prefs.albumInfoDuration
+                    infoStyle: prefs.albumDetailStyle
+                    infoSize: prefs.albumInfoSize
                     emptyText: root.albumView ? root.albumViewEmptyText
                         : (root.mpd && root.mpd.current && root.mpd.current.file
                             ? "No tracks in this album" : "Nothing playing")
@@ -2272,146 +2297,251 @@ Item {
                             + root.karaokeTextRightInset
                         spacing: Math.round(12 * prefs.uiScale)
 
-                        // The track header. It sits above the Flickable rather
-                        // than inside it, so the details hold still while the
-                        // lyrics scroll past. Both surfaces use it; each decides
-                        // from its own setting how many rows it carries.
-                        Text {
-                            Layout.preferredWidth: root.lyricsColumnWidth
-                            Layout.alignment: Qt.AlignHCenter
-                            visible: root.lyricsHeaderTitleVisible
-                            text: root.lyricsTrackTitle !== "" ? root.lyricsTrackTitle : "Lyrics"
-                            horizontalAlignment: root.lyricsTextAlign
-                            color: theme.foreground
-                            font.pixelSize: Math.round((root.themeFont.title + prefs.fontTitle)
-                                * root.lyricsHeaderScale * prefs.uiScale)
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            Layout.preferredWidth: root.lyricsColumnWidth
-                            Layout.alignment: Qt.AlignHCenter
-                            text: root.lyricsTrackArtist
-                            visible: root.lyricsHeaderArtistVisible
-                            horizontalAlignment: root.lyricsTextAlign
-                            color: theme.muted
-                            font.pixelSize: Math.round((root.themeFont.body + prefs.fontBody)
-                                * root.lyricsHeaderScale * prefs.uiScale)
-                            elide: Text.ElideRight
-                        }
-
-                        // The album row follows each view's own switch, so it
-                        // can join either header without changing the other.
-                        Text {
-                            Layout.preferredWidth: root.lyricsColumnWidth
-                            Layout.alignment: Qt.AlignHCenter
-                            text: root.lyricsTrackAlbum
-                            visible: root.lyricsHeaderAlbumVisible
-                            horizontalAlignment: root.lyricsTextAlign
-                            color: theme.muted
-                            font.pixelSize: Math.round((root.themeFont.bodySmall + prefs.fontBodySmall)
-                                * root.lyricsHeaderScale * prefs.uiScale)
-                            elide: Text.ElideRight
-                        }
-
-                        Flickable {
-                            id: lyricsFlick
+                        // The header and the words are one block now, the way
+                        // album details and titles are. In karaoke the pair is
+                        // centred in the pane, so the details sit directly above
+                        // the first line instead of being pinned high; a set too
+                        // long to fit puts the header at the top and scrolls the
+                        // words beneath it. Karaoke's rows borrow album view's
+                        // detail style and size; the reading view keeps its own
+                        // theme-sized header and top edge.
+                        Item {
+                            id: lyricsStage
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            clip: true
-                            boundsBehavior: Flickable.StopAtBounds
-                            contentWidth: lyricsColumn.width
-                            contentHeight: lyricsColumn.implicitHeight
 
-                            // A drag or flick means the reader is looking
-                            // somewhere else; stop following until they settle.
-                            onMovementStarted: {
-                                lyricsScrollAnim.stop()
-                                root.pauseLyricsFollow()
-                            }
-                            onMovementEnded: {
-                                if (prefs.lyricsResume <= 0) return
-                                if (root.karaokeView) karaokeFollowTimer.restart()
-                                else lyricsFollowTimer.restart()
-                            }
+                            // The reading view keeps its looser header rhythm;
+                            // karaoke matches album view's short detail gap.
+                            readonly property int headerGap: Math.round(
+                                (root.karaokeView ? 6 : 12) * prefs.uiScale)
+                            readonly property int blockHeight: lyricsHeader.height
+                                + headerGap + lyricsColumn.implicitHeight
+                            readonly property int blockTop: root.karaokeView
+                                ? LayoutMath.centeredOffset(lyricsStage.height, blockHeight)
+                                : 0
 
-                            // The wheel moves contentY without a drag, so it
-                            // never fires movementStarted. Any scroll that is
-                            // not the follow animation itself counts as the
-                            // reader taking over, and pauses following the same
-                            // way a drag does.
-                            onContentYChanged: {
-                                if (lyricsScrollAnim.running || root.activeFollowPaused) return
-                                root.pauseLyricsFollow()
-                            }
-
-                            ColumnLayout {
-                                id: lyricsColumn
-                                // The measure, capped by the text-width setting
-                                // and centred, so a narrow column reads as a
-                                // column rather than as text pinned to one side.
+                            Column {
+                                id: lyricsHeader
+                                objectName: "lyricsHeader"
+                                y: lyricsStage.blockTop
+                                anchors.horizontalCenter: parent.horizontalCenter
                                 width: root.lyricsColumnWidth
-                                x: (lyricsFlick.width - width) / 2
-                                spacing: Math.round(prefs.lyricsSpacing
-                                    * (root.karaokeView ? 1.6 : 1) * prefs.uiScale)
+                                spacing: root.karaokeView
+                                    ? Math.round(
+                                        (root.lyricsDetailHeading ? 4 : 2) * prefs.uiScale)
+                                    : Math.round(12 * prefs.uiScale)
 
-                                Repeater {
-                                    id: lyricsRepeater
-                                    model: root.lyricsLines
-                                    delegate: Text {
-                                        id: lyricLine
-                                        required property var modelData
-                                        required property int index
-                                        Layout.fillWidth: true
-                                        text: modelData.text || ""
-                                        wrapMode: Text.WordWrap
-                                        horizontalAlignment: root.lyricsTextAlign
-                                        color: (root.lyricsMarking && root.currentLyricLine === index)
-                                            ? root.lyricsHighlightColor : theme.foreground
-                                        // "follow" and "highlight" colour the
-                                        // current line and fade the rest; "off"
-                                        // leaves the text uniform, since nothing
-                                        // is current.
-                                        opacity: (!root.lyricsMarking
-                                                  || root.currentLyricLine === index)
-                                            ? 1.0 : root.lyricsDimOpacity
-                                        // Bold as well as coloured: the accent
-                                        // alone can be too close to the ground on a
-                                        // light sleeve, but weight never is.
-                                        font.pixelSize: root.lyricsFontPx
-                                        font.weight: (root.lyricsMarking
-                                                      && root.currentLyricLine === index)
-                                            ? Font.DemiBold : Font.Normal
-
-                                        // Click a timed line to jump to it.
-                                        // Untimed (plain) lyrics stay inert,
-                                        // since there is nowhere to go.
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            enabled: prefs.lyricsClickSeek
-                                                && lyricLine.modelData.time >= 0
-                                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                            onClicked: root.seekToSeconds(lyricLine.modelData.time)
-                                        }
-                                    }
+                                Text {
+                                    objectName: "lyricsDetailTitle"
+                                    width: parent.width
+                                    visible: root.lyricsHeaderTitleVisible
+                                    text: root.lyricsTrackTitle !== "" ? root.lyricsTrackTitle : "Lyrics"
+                                    textFormat: Text.PlainText
+                                    horizontalAlignment: root.lyricsTextAlign
+                                    color: root.karaokeView ? theme.muted : theme.foreground
+                                    font.family: root.themeFont.family
+                                    font.features: { "zero": 1 }
+                                    font.pixelSize: root.karaokeView
+                                        ? root.lyricsDetailTitleFont
+                                        : Math.round((root.themeFont.title + prefs.fontTitle)
+                                            * root.lyricsHeaderScale * prefs.uiScale)
+                                    font.weight: root.karaokeView
+                                        ? (root.lyricsDetailHeading ? Font.DemiBold
+                                            : root.lyricsDetailLabel ? Font.Medium : Font.Normal)
+                                        : Font.DemiBold
+                                    font.letterSpacing: root.karaokeView
+                                        ? (root.lyricsDetailHeading ? 0.2
+                                            : root.lyricsDetailLabel ? 0.4 : 0.6) : 0
+                                    elide: Text.ElideRight
                                 }
 
                                 Text {
-                                    Layout.fillWidth: true
-                                    Layout.topMargin: Math.round(12 * prefs.uiScale)
-                                    // Only a track that has been looked up can say
-                                    // "no lyrics". With nothing playing the header
-                                    // already says so, and this line would claim a
-                                    // search that never ran.
-                                    visible: root.lyricsLines.length === 0
-                                            && root.lyricsFileKey !== ""
-                                            && (!root.lyricsLoading || root.lyricsSearching)
-                                    text: root.lyricsSearching ? "Looking for lyrics…" : "No lyrics found"
+                                    objectName: "lyricsDetailArtist"
+                                    width: parent.width
+                                    text: root.lyricsTrackArtist
+                                    visible: root.lyricsHeaderArtistVisible
+                                    textFormat: Text.PlainText
                                     horizontalAlignment: root.lyricsTextAlign
                                     color: theme.muted
-                                    font.pixelSize: root.lyricsFontPx
-                                    wrapMode: Text.WordWrap
+                                    opacity: root.karaokeView
+                                        ? (root.lyricsDetailHeading ? 0.9
+                                            : root.lyricsDetailLabel ? 0.85 : 0.75) : 1
+                                    font.family: root.themeFont.family
+                                    font.features: { "zero": 1 }
+                                    font.pixelSize: root.karaokeView
+                                        ? root.lyricsDetailRowFont
+                                        : Math.round((root.themeFont.body + prefs.fontBody)
+                                            * root.lyricsHeaderScale * prefs.uiScale)
+                                    font.weight: root.karaokeView
+                                        ? (root.lyricsDetailHeading || root.lyricsDetailLabel
+                                            ? Font.Medium : Font.Normal)
+                                        : Font.Normal
+                                    font.letterSpacing: root.karaokeView
+                                        ? (root.lyricsDetailHeading ? 0.2
+                                            : root.lyricsDetailLabel ? 0.4 : 0.6) : 0
+                                    elide: Text.ElideRight
+                                }
+
+                                // The album row follows each view's own switch,
+                                // so it can join either header without changing
+                                // the other.
+                                Text {
+                                    objectName: "lyricsDetailAlbum"
+                                    width: parent.width
+                                    text: root.lyricsTrackAlbum
+                                    visible: root.lyricsHeaderAlbumVisible
+                                    textFormat: Text.PlainText
+                                    horizontalAlignment: root.lyricsTextAlign
+                                    color: theme.muted
+                                    opacity: root.karaokeView
+                                        ? (root.lyricsDetailHeading ? 0.9
+                                            : root.lyricsDetailLabel ? 0.85 : 0.75) : 1
+                                    font.family: root.themeFont.family
+                                    font.features: { "zero": 1 }
+                                    font.pixelSize: root.karaokeView
+                                        ? root.lyricsDetailRowFont
+                                        : Math.round((root.themeFont.bodySmall + prefs.fontBodySmall)
+                                            * root.lyricsHeaderScale * prefs.uiScale)
+                                    font.weight: root.karaokeView
+                                        ? (root.lyricsDetailHeading || root.lyricsDetailLabel
+                                            ? Font.Medium : Font.Normal)
+                                        : Font.Normal
+                                    font.letterSpacing: root.karaokeView
+                                        ? (root.lyricsDetailHeading ? 0.2
+                                            : root.lyricsDetailLabel ? 0.4 : 0.6) : 0
+                                    elide: Text.ElideRight
+                                }
+
+                                // Karaoke alone can put the track's own length
+                                // beneath the release details. It is another
+                                // detail row, not part of the strip's clock.
+                                Text {
+                                    objectName: "lyricsDetailDuration"
+                                    width: parent.width
+                                    text: root.lyricsTrackDuration
+                                    visible: root.lyricsHeaderDurationVisible
+                                    textFormat: Text.PlainText
+                                    horizontalAlignment: root.lyricsTextAlign
+                                    color: theme.muted
+                                    opacity: root.lyricsDetailHeading ? 0.9
+                                        : root.lyricsDetailLabel ? 0.85 : 0.75
+                                    font.family: root.themeFont.family
+                                    font.features: { "zero": 1 }
+                                    font.pixelSize: root.lyricsDetailRowFont
+                                    font.weight: root.lyricsDetailHeading
+                                        || root.lyricsDetailLabel ? Font.Medium : Font.Normal
+                                    font.letterSpacing: root.lyricsDetailHeading ? 0.2
+                                        : root.lyricsDetailLabel ? 0.4 : 0.6
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            Flickable {
+                                id: lyricsFlick
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                y: lyricsStage.blockTop + lyricsHeader.height + lyricsStage.headerGap
+                                height: Math.max(0, parent.height - y)
+                                clip: true
+                                boundsBehavior: Flickable.StopAtBounds
+                                contentWidth: lyricsColumn.width
+                                contentHeight: lyricsColumn.implicitHeight
+
+                                // A drag or flick means the reader is looking
+                                // somewhere else; stop following until they settle.
+                                onMovementStarted: {
+                                    lyricsScrollAnim.stop()
+                                    root.pauseLyricsFollow()
+                                }
+                                onMovementEnded: {
+                                    if (prefs.lyricsResume <= 0) return
+                                    if (root.karaokeView) karaokeFollowTimer.restart()
+                                    else lyricsFollowTimer.restart()
+                                }
+
+                                // The wheel moves contentY without a drag, so it
+                                // never fires movementStarted. Any scroll that is
+                                // not the follow animation itself counts as the
+                                // reader taking over, and pauses following the same
+                                // way a drag does.
+                                onContentYChanged: {
+                                    if (lyricsScrollAnim.running || root.activeFollowPaused) return
+                                    root.pauseLyricsFollow()
+                                }
+
+                                ColumnLayout {
+                                    id: lyricsColumn
+                                    objectName: "lyricsColumn"
+                                    // The measure, capped by the text-width setting
+                                    // and centred, so a narrow column reads as a
+                                    // column rather than as text pinned to one side.
+                                    width: root.lyricsColumnWidth
+                                    x: (lyricsFlick.width - width) / 2
+                                    // The surrounding block is centred as a whole,
+                                    // so the words start directly below the header;
+                                    // when the set is too long this top is zero and
+                                    // the Flickable scrolls from the first line.
+                                    y: 0
+                                    spacing: Math.round(prefs.lyricsSpacing
+                                        * (root.karaokeView ? 1.6 : 1) * prefs.uiScale)
+
+                                    Repeater {
+                                        id: lyricsRepeater
+                                        model: root.lyricsLines
+                                        delegate: Text {
+                                            id: lyricLine
+                                            required property var modelData
+                                            required property int index
+                                            Layout.fillWidth: true
+                                            text: modelData.text || ""
+                                            wrapMode: Text.WordWrap
+                                            horizontalAlignment: root.lyricsTextAlign
+                                            color: (root.lyricsMarking && root.currentLyricLine === index)
+                                                ? root.lyricsHighlightColor : theme.foreground
+                                            // "follow" and "highlight" colour the
+                                            // current line and fade the rest; "off"
+                                            // leaves the text uniform, since nothing
+                                            // is current.
+                                            opacity: (!root.lyricsMarking
+                                                      || root.currentLyricLine === index)
+                                                ? 1.0 : root.lyricsDimOpacity
+                                            // Bold as well as coloured: the accent
+                                            // alone can be too close to the ground on a
+                                            // light sleeve, but weight never is.
+                                            font.pixelSize: root.lyricsFontPx
+                                            font.weight: (root.lyricsMarking
+                                                          && root.currentLyricLine === index)
+                                                ? Font.DemiBold : Font.Normal
+
+                                            // Click a timed line to jump to it.
+                                            // Untimed (plain) lyrics stay inert,
+                                            // since there is nowhere to go.
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: prefs.lyricsClickSeek
+                                                    && lyricLine.modelData.time >= 0
+                                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                                onClicked: root.seekToSeconds(lyricLine.modelData.time)
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        Layout.topMargin: Math.round(12 * prefs.uiScale)
+                                        // Only a track that has been looked up can say
+                                        // "no lyrics". With nothing playing the header
+                                        // already says so, and this line would claim a
+                                        // search that never ran.
+                                        visible: root.lyricsLines.length === 0
+                                                && root.lyricsFileKey !== ""
+                                                && (!root.lyricsLoading || root.lyricsSearching)
+                                        text: root.lyricsSearching ? "Looking for lyrics…" : "No lyrics found"
+                                        horizontalAlignment: root.lyricsTextAlign
+                                        color: theme.muted
+                                        font.pixelSize: root.lyricsFontPx
+                                        wrapMode: Text.WordWrap
+                                    }
                                 }
                             }
                         }

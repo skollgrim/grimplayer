@@ -21,6 +21,7 @@ pragma ComponentBehavior: Bound
 // isCurrent are read, never written.
 import QtQuick
 import "Scroll.js" as Scroll
+import "Layout.js" as LayoutMath
 import qs.Commons
 
 Item {
@@ -53,21 +54,25 @@ Item {
     property var titleFor: null
 
     // The album this column belongs to. A now-playing surface that shows only
-    // titles leaves the record unnamed; the panel supplies the identity so this
-    // file stays free of library shape. `albumDetail` is the rest of the caption
-    // (artist, year, running time), already joined by the panel.
+    // titles leaves the record unnamed; the panel supplies each piece of the
+    // identity so this file stays free of library shape. Every piece has its own
+    // switch, as karaoke's header does, instead of arriving pre-joined as one
+    // caption that can only be turned on or off as a whole.
     property string albumTitle: ""
-    property string albumDetail: ""
-    // Whether that caption is drawn. Album view can be left to the songs alone,
-    // so this is a stored preference rather than a fixed part of the surface.
-    property bool showCaption: true
-    // Info text owns both the size and the emphasis of the album line. At the
-    // theme size it is the small muted sleeve label the view opened with; past
-    // +1 it gains weight, and at +4 it reads as a small heading. There is no
-    // second style row to disagree with the size the user chose.
-    readonly property int captionFontOffset: root.prefs ? root.prefs.fontCaption : 0
-    readonly property bool captionLabel: root.captionFontOffset >= 1
-    readonly property bool captionHeading: root.captionFontOffset >= 4
+    property string albumArtist: ""
+    property string albumYear: ""
+    property string albumDuration: ""
+    property bool showAlbumTitle: true
+    property bool showArtist: true
+    property bool showYear: true
+    property bool showDuration: true
+    // How the caption reads and how large it is. It follows the titles'
+    // alignment, sits just above them, and the compact companion is always left:
+    // there the words are the subject, so a floating caption would fight them.
+    property string infoStyle: "heading"
+    property int infoSize: 12
+    readonly property bool infoLabel: root.infoStyle === "label" || root.infoStyle === "heading"
+    readonly property bool infoHeading: root.infoStyle === "heading"
 
     // Shown when the column has no rows. The panel supplies the reason -- still
     // connecting, loading, or an album with no tracks -- so the empty surface
@@ -129,6 +134,34 @@ Item {
     readonly property int textOffset: root.sideMargin
         - (root.width - root.textWidth) / 2
 
+    // The caption lives outside the Flickable so it holds still while the titles
+    // scroll. It is drawn only while at least one of its switches has something
+    // to say; a switched-on piece with no tag behind it stays out of the layout.
+    readonly property bool captionVisible: (root.showAlbumTitle && root.albumTitle !== "")
+        || (root.showArtist && root.albumArtist !== "")
+        || (root.showYear && root.albumYear !== "")
+        || (root.showDuration && root.albumDuration !== "")
+
+    // Size is an absolute pixel choice, not a theme offset: 12px by default,
+    // with a 6px floor. The last row stays a step below the title, but never
+    // smaller than the floor. Style and size stay independent choices.
+    readonly property int infoTitleFont: Math.max(6,
+        Math.round(root.infoSize * root.uiScale))
+    readonly property int infoRowFont: Math.max(6,
+        Math.round((root.infoSize - 1) * root.uiScale))
+
+    // The caption and the titles are one block: the details sit immediately
+    // above the first row, and the whole block is centred in the column. Pinning
+    // the caption to the top and centring the list on its own left a misleading
+    // gap that changed with the length of the album. The compact companion keeps
+    // its top alignment, where the words beside it set the rhythm.
+    readonly property int detailGap: Math.round(6 * root.uiScale)
+    readonly property int blockHeight: (root.captionVisible
+        ? caption.height + root.detailGap : 0) + column.implicitHeight
+    readonly property int blockTop: root.compact
+        ? Math.round(6 * root.uiScale)
+        : LayoutMath.centeredOffset(root.height, root.blockHeight)
+
     // The playing row is the anchor; the caret is the row the user is about to
     // act on. Both are stronger than the rest, and the caret is the stronger of
     // the two when it is somewhere else.
@@ -172,47 +205,86 @@ Item {
         if (root.visible) Qt.callLater(function () { root.followCurrent(false) })
     }
 
-    // The record's identity above the titles. The panel supplies the words; this
-    // file only draws them, elided rather than wrapped when the column is narrow.
-    // By default it is a sleeve label -- small, muted and tracked like the panel's
-    // other small text -- and Info text's offset lifts both its size and weight,
-    // so a larger value reads as a small title without changing what it says.
+    // The record's identity. The panel supplies each word; this file only draws
+    // them, elided rather than wrapped when the column is narrow. The rows are
+    // independent, so the artist can sit here without the album and the year can
+    // stand alone. It keeps karaoke's header rhythm: close to the top and close
+    // to the list below, following the titles' alignment rather than floating.
     Column {
         id: caption
-        anchors.top: parent.top
-        anchors.topMargin: Math.round((root.compact ? 12 : 20) * root.uiScale)
+        objectName: "caption"
+        y: root.blockTop
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.horizontalCenterOffset: root.alignLeft ? root.textOffset : 0
         width: root.textWidth
-        spacing: Math.round((root.captionHeading ? 4 : 2) * root.uiScale)
-        visible: root.showCaption && (root.albumTitle !== "" || root.albumDetail !== "")
+        height: root.captionVisible ? implicitHeight : 0
+        spacing: Math.round((root.infoHeading ? 4 : 2) * root.uiScale)
+        visible: root.captionVisible
 
         Text {
             width: parent.width
-            visible: text !== ""
+            visible: root.showAlbumTitle && text !== ""
             text: root.albumTitle
+            textFormat: Text.PlainText
             color: root.colMuted
             font.family: root.themeFont.family
-            font.pixelSize: Math.round((root.themeFont.bodySmall
-                + root.captionFontOffset) * root.uiScale)
-            font.weight: root.captionHeading ? Font.DemiBold
-                : root.captionLabel ? Font.Medium : Font.Normal
-            font.letterSpacing: root.captionHeading ? 0.2 : root.captionLabel ? 0.4 : 0.6
+            // Keep the theme's face but ask it for the slashed zero: JetBrains
+            // Mono's resting zero has a dot in the middle, which reads oddly in
+            // a year or a duration. Other faces without the feature ignore it.
+            font.features: { "zero": 1 }
+            font.pixelSize: root.infoTitleFont
+            font.weight: root.infoHeading ? Font.DemiBold
+                : root.infoLabel ? Font.Medium : Font.Normal
+            font.letterSpacing: root.infoHeading ? 0.2 : root.infoLabel ? 0.4 : 0.6
             horizontalAlignment: root.textAlignment
             elide: Text.ElideRight
         }
 
         Text {
             width: parent.width
-            visible: text !== ""
-            text: root.albumDetail
+            visible: root.showArtist && text !== ""
+            text: root.albumArtist
+            textFormat: Text.PlainText
             color: root.colMuted
-            opacity: root.captionHeading ? 0.9 : root.captionLabel ? 0.85 : 0.75
+            opacity: root.infoHeading ? 0.9 : root.infoLabel ? 0.85 : 0.75
             font.family: root.themeFont.family
-            font.pixelSize: Math.round((root.themeFont.caption
-                + root.captionFontOffset) * root.uiScale)
-            font.weight: root.captionHeading ? Font.Medium : Font.Normal
-            font.letterSpacing: root.captionHeading ? 0.2 : root.captionLabel ? 0.4 : 0.6
+            font.features: { "zero": 1 }
+            font.pixelSize: root.infoRowFont
+            font.weight: root.infoHeading ? Font.Medium : Font.Normal
+            font.letterSpacing: root.infoHeading ? 0.2 : root.infoLabel ? 0.4 : 0.6
+            horizontalAlignment: root.textAlignment
+            elide: Text.ElideRight
+        }
+
+        Text {
+            width: parent.width
+            visible: root.showYear && text !== ""
+            objectName: "detailYear"
+            text: root.albumYear
+            textFormat: Text.PlainText
+            color: root.colMuted
+            opacity: root.infoHeading ? 0.9 : root.infoLabel ? 0.85 : 0.75
+            font.family: root.themeFont.family
+            font.features: { "zero": 1 }
+            font.pixelSize: root.infoRowFont
+            font.weight: root.infoHeading ? Font.Medium : Font.Normal
+            font.letterSpacing: root.infoHeading ? 0.2 : root.infoLabel ? 0.4 : 0.6
+            horizontalAlignment: root.textAlignment
+            elide: Text.ElideRight
+        }
+
+        Text {
+            width: parent.width
+            visible: root.showDuration && text !== ""
+            text: root.albumDuration
+            textFormat: Text.PlainText
+            color: root.colMuted
+            opacity: root.infoHeading ? 0.9 : root.infoLabel ? 0.85 : 0.75
+            font.family: root.themeFont.family
+            font.features: { "zero": 1 }
+            font.pixelSize: root.infoRowFont
+            font.weight: root.infoHeading ? Font.Medium : Font.Normal
+            font.letterSpacing: root.infoHeading ? 0.2 : root.infoLabel ? 0.4 : 0.6
             horizontalAlignment: root.textAlignment
             elide: Text.ElideRight
         }
@@ -220,11 +292,15 @@ Item {
 
     Flickable {
         id: flick
+        objectName: "flick"
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: caption.visible ? caption.bottom : parent.top
-        anchors.topMargin: caption.visible ? Math.round(14 * root.uiScale) : 0
-        anchors.bottom: parent.bottom
+        // Explicit geometry, not anchors that switch between the caption and the
+        // panel: a conditional top anchor kept the old full-height bounds when a
+        // caption was enabled, so the first title rows sat underneath it. The
+        // caption and the list now share the same centred block.
+        y: root.blockTop + (root.captionVisible ? caption.height + root.detailGap : 0)
+        height: Math.max(0, parent.height - y)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         contentWidth: width
@@ -232,11 +308,12 @@ Item {
 
         Column {
             id: column
+            objectName: "column"
             width: flick.width
-            // Centred when the album fits; pinned to the top and scrolled when it
-            // does not. The compact column has no reason to float in the middle
-            // of its share, so it starts at the top like the prose beside it.
-            y: root.compact ? 0 : Math.max(0, (flick.height - implicitHeight) / 2)
+            // The surrounding block is centred as a whole, so the rows start at
+            // the top here and the first one sits just below the caption. When
+            // the album is too tall the block top is zero and the list scrolls.
+            y: 0
             spacing: root.rowGap
 
             Repeater {

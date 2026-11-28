@@ -13,6 +13,14 @@ function asNumber(value) {
     return isFinite(n) ? n : 0
 }
 
+// Where a block starts when it is centred in its viewport. Returns zero once
+// the block no longer fits, so the caller scrolls from the top instead of
+// hiding a row above the viewport. Shared by the album caption/list block and
+// karaoke's lines, which both centre what fits and scroll what does not.
+function centeredOffset(parentHeight, contentHeight) {
+    return Math.max(0, Math.round((asNumber(parentHeight) - asNumber(contentHeight)) / 2))
+}
+
 // The share of the pane region the art takes. In auto mode the placement the
 // compositor chose picks the size; with the pane pinned on or off the stored
 // artwork-size setting is in charge.
@@ -392,6 +400,7 @@ function monitorScaleFor(raw, name) {
 
 if (typeof module !== "undefined" && module.exports) {
     module.exports = {
+        centeredOffset: centeredOffset,
         coverScalePct: coverScalePct,
         heroCover: heroCover,
         browserListMinWidth: browserListMinWidth,

@@ -15,7 +15,7 @@ With **Adaptive colours** on, the panel follows the playing album's sleeve:
 
 - **Simple, minimal, three-pane layout** for browsing artists, albums and tracks.
 - **Album-focused** — plays albums locally and offline with no queue management or saved playlists.
-- **Cover art** — finds covers in the album folder, falls back to embedded art (extracted with `ffmpeg` and cached), and can optionally fetch missing covers online. **Artwork rounding** under Artwork sets the cover's corner radius from 0 (square) to 24px; the border ring follows it. Album view and karaoke each have a **Rounder cover** switch, on by default, that gives their large framed cover a 20px radius instead; turning it off follows the global radius. Karaoke's background wash stays square.
+- **Cover art** — finds covers in the album folder, falls back to embedded art (extracted with `ffmpeg` and cached), and can optionally fetch missing covers online. **Artwork rounding** under Artwork sets the cover's corner radius from 0 (square) to 24px; the border ring follows it. Album view and karaoke each have a **Rounded cover** switch, on by default, that gives their large framed cover a 20px radius instead; turning it off follows the global radius. Karaoke's background wash stays square.
 - **Responsive artwork** — the cover gets its own pane on a window with room for it, and folds back to a small floating corner cover when the window is small. `Cover pane` pins that on or off, or leaves it to `auto`, which measures the window against the monitor it is on; `Pane above` tunes the window size floor the pane is kept to.
 - **Adaptive colours** — optionally matches the panel's colors to the playing album.
 - **A strip that gives way** — on a narrow window the now-playing strip tightens its margins and shortens the volume track, then drops the track and keeps the speaker, so the title and the transport never squeeze each other. Optional refinements draw a quiet **Strip separator** along its top edge in the pane rule colour and width, or turn the seeker itself into that boundary with **Seeker as edge**, which holds **Inline progress** on while it is active. Inline progress puts `elapsed | seek | total` on one row so the strip gives back the clock's empty space, and a taller seeker gets a taller strip so the title keeps its room. **Now playing bar** hides the whole footer — title, seeker and transport — so the views, album view included, can use the full height; `Alt` + `P` toggles the same setting. Karaoke starts barless regardless of it and has its own `Alt` + `P` state for the session. **Strip top gap** sets the air above the title from 0 to 24px, starting tight at 2px; the strip grows with it while the title and transport stay put. **Time size** simply picks Small or Regular. All are in Now playing.
@@ -340,17 +340,20 @@ rest of the panel), the width of the reading column, separate **Title above
 lyrics**, **Artist above lyrics** and **Album above lyrics** switches for the
 line written over the words, and what shares the surface: the cover beside the
 words and the playing album's titles beside them. **Karaoke view** has its own
-**Highlight** alongside its text size and alignment, the same three header
-switches, and the cover's placement — beside the lyrics, behind them as a
-low-opacity background, or nowhere — with the background's own size and opacity.
+**Highlight** alongside its text size and alignment, its four header
+switches — **Show track title**, **Show artist**, **Show album** and
+**Show track length** — and the cover's placement — beside the lyrics, behind
+them as a low-opacity background, or nowhere — with the background's own size
+and opacity.
 Fetching is a player-wide choice under **General**, not a
-word setting. Every default reproduces the views as they looked before the tabs
-existed.
+word setting. Every lyric default keeps those two views as they looked before
+the tabs existed; album view's own defaults are described below.
 
 **Album view** is its own tab, because those choices belong to the now-playing
-surface rather than to the lists or to either lyric view: what its caption says
-and how it looks, the alignment of its titles and the lyrics sharing them, those
-lyrics themselves, and the small preview of the album that follows. Both shared
+surface rather than to the lists or to either lyric view: which pieces of the
+record's caption are written and how they look, the alignment of its titles and
+the lyrics sharing them, those lyrics themselves, and the small
+preview of the album that follows. Both shared
 surfaces use the same three columns — the tracks, the words, and the cover pane
 — so turning either **Lyrics beside tracks** in Album view or **Tracks beside
 lyrics** in Lyrics view gives the same arrangement. Album view's titles keep
@@ -379,9 +382,13 @@ large (centred by default, with its own alignment setting), and the current line
 is marked by default — **Highlight** under
 **Karaoke view** chooses whether it is followed, marked in place, or not marked at
 all. The track
-header sits above the scrolling words and stays put as they move; **Title above
-lyrics**, **Artist above lyrics** and **Album above lyrics** each write their
-piece onto that line, so any one of them can stand alone. The **Cover** setting puts a
+header sits directly above the words as one centred block, the way album details
+sit above the titles, rather than being pinned high in the pane; **Show track
+title**, **Show artist**, **Show album** and **Show track length** each write
+their piece onto that line, so any one can stand alone. The rows borrow
+**Detail style** and **Detail size** from Album view, so karaoke's heading is the same small muted
+heading as the record's caption instead of a larger, foreground one. A set too
+long to fit puts the header at the top and scrolls the words beneath it. The **Cover** setting puts a
 full-size cover to the right of the lyrics, matching the artwork pane at full
 size, which shifts the text left into the room that leaves; in **Background** it
 lays the cover over the view at the chosen size and opacity with the lyrics on
@@ -419,12 +426,21 @@ margin as karaoke, so the cover stays framed when switching between the two.
 the now-playing bar here too, giving the record the whole panel. Clicking a title
 plays it at once, rather than selecting it and waiting for `Enter`. Nothing
 playing leaves the current selection in place, so the view still has an album to
-show. The record can be named above the titles: `Album details` under **Album view**
-cycles through nothing, the album, the artist, both, or both with the year and
-running time read from the album's tags. `Info text` sets the size of that line,
-the *Up next* label and the MPD status line; above the theme size it also turns
-the album line from a muted sleeve label into a label and then a small heading,
-all with one control and rungs up to +16. The same tab's
+show. The record's caption follows karaoke's lead: **Show album** writes the
+record's name, **Show artist** its artist, **Show year** its release year and
+**Show album length** its total playing time — four separate switches under
+**Album view**, so any one can stand alone and a year no longer has to arrive
+with the artist. **Detail style** picks a muted sleeve label, a
+heavier label or a small heading — the default — and **Detail size** sets the
+type in pixels from 6px up, resting at 12px; unlike the old combined row, size
+and weight no longer move together. Those two rows also dress karaoke's header,
+so the two surfaces read the same way. Both ask the theme font for its slashed
+zero, keeping JetBrains Mono's letterforms without the dot inside `0`. The caption follows **Track alignment** and
+sits immediately above the first title: the two are centred as one block, so the
+gap does not grow with the length of the album. The
+reading view's compact companion always keeps the caption above and left, where
+the words are the subject. `Info text` now sizes only the *Up next* label and
+the MPD status line. The same tab's
 `Track title size` and `Track spacing` set the type size and the gap between
 titles for album view alone, so the browser's `Rows` no longer changes them;
 `Alt` + `=` / `-` nudges the title size while this view is showing.

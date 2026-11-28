@@ -168,6 +168,9 @@ TestCase {
             albumCoverRound: "album", karaokeCoverRound: "karaoke",
             albumCoverScale: "album", karaokeCoverScale: "karaoke",
             fontCaption: "album",
+            albumInfoTitle: "album", albumInfoArtist: "album",
+            albumInfoYear: "album", albumInfoDuration: "album",
+            albumDetailStyle: "album", albumInfoSize: "album",
             albumFont: "album", albumTrackSpacing: "album",
             lyricsFollow: "lyricsView", lyricsAlign: "lyricsView",
             lyricsFont: "lyricsView", lyricsWidth: "lyricsView",
@@ -175,7 +178,7 @@ TestCase {
             lyricsInfoAlbum: "lyricsView",
             karaokeFollow: "karaoke", karaokeInfoTitle: "karaoke",
             karaokeInfoArtist: "karaoke", karaokeInfoAlbum: "karaoke",
-            karaokeBackgroundScale: "karaoke"
+            karaokeInfoDuration: "karaoke", karaokeBackgroundScale: "karaoke"
         }
         for (var key in homes) {
             var e = entryFor(key)
@@ -445,56 +448,191 @@ TestCase {
         compare(config.trackAlign, "center")
     }
 
-    // The album caption was a switch before it became a choice about which
-    // pieces of metadata to show. A file that chose on keeps the full caption;
-    // one that chose off still shows none. An explicit albumInfo wins.
-    function test_the_old_album_caption_migrates_to_album_info() {
-        config.reset()
-        compare(config.albumInfo, config.codeDefaults.albumInfo)
-        config.applyStored({ albumCaption: true })
-        compare(config.albumInfo, "full")
-        config.reset()
-        config.applyStored({ albumCaption: false })
-        compare(config.albumInfo, "off")
-        config.reset()
-        config.applyStored({ albumCaption: false, albumInfo: "artist" })
-        compare(config.albumInfo, "artist")
-    }
+    // Album view's details are separate switches now, the way karaoke's header
+    // is. The old cycle is gone; style and size are rows of their own rather than
+    // side effects of the shared Info text size. The caption always follows the
+    // titles, so alignment is not a choice at all.
+    function test_album_details_are_independent_entries() {
+        var rows = ["albumInfoTitle", "albumInfoArtist", "albumInfoYear",
+            "albumInfoDuration"]
+        var labels = ["Show album", "Show artist", "Show year",
+            "Show album length"]
+        for (var i = 0; i < rows.length; i++) {
+            var e = entryFor(rows[i])
+            verify(e !== null, rows[i] + " is missing")
+            compare(e.label, labels[i])
+            compare(e.section, "album")
+            compare(e.options[0], true)
+            compare(e.options[1], false)
+            verify(e.dependsOn === undefined, rows[i] + " must stay top-level")
+        }
+        verify(entryFor("albumInfo") === null, "the combined cycle should be gone")
 
-    // Style and size were two rows over the album line; Info text is the only
-    // control now, and its positive ramp reaches far enough for a distant seat.
-    function test_album_details_have_one_info_text_control() {
-        var details = entryFor("albumInfo")
-        verify(details !== null, "the album details row should exist")
-        compare(details.label, "Album details")
+        compare(config.codeDefaults.albumInfoTitle, true)
+        compare(config.codeDefaults.albumInfoArtist, true)
+        compare(config.codeDefaults.albumInfoYear, true)
+        compare(config.codeDefaults.albumInfoDuration, true)
+        compare(config.codeDefaults.albumDetailStyle, "heading")
+        compare(config.codeDefaults.albumInfoSize, 12)
+
         verify(entryFor("albumInfoStyle") === null,
-            "the separate caption style row should be gone")
+            "the retired combined style row must not be offered")
+        verify(entryFor("albumInfoPlace") === null,
+            "the placement row should be gone")
+        verify(entryFor("albumInfoAlign") === null,
+            "alignment should be gone: the caption follows the titles")
+        var style = entryFor("albumDetailStyle")
+        var size = entryFor("albumInfoSize")
+        verify(style !== null && size !== null, "the appearance rows should exist")
+        compare(style.options[0], "muted")
+        compare(style.options[2], "heading")
+        compare(size.options[0], 6)
+        verify(size.options.indexOf(12) >= 0, "12px should be offered")
+        verify(size.options.indexOf(7) < 0, "the ramp stays on even pixels")
+        verify(config.isActive(style), "style is live while details are shown")
+        verify(style.hint.indexOf("karaoke") >= 0,
+            "the style row should say it also dresses karaoke's header")
+        verify(size.hint.indexOf("karaoke") >= 0,
+            "the size row should say it also sizes karaoke's header")
+
+        config.reset()
+        config.assign(entryFor("albumInfoTitle"), false)
+        config.assign(entryFor("albumInfoArtist"), false)
+        config.assign(entryFor("albumInfoYear"), false)
+        config.assign(entryFor("albumInfoDuration"), false)
+        verify(!config.isActive(style), "style waits for a visible detail")
+        verify(!config.isActive(size), "size waits for a visible detail")
+
         var info = entryFor("fontCaption")
-        verify(info !== null, "the info text row should exist")
         compare(info.label, "Info text")
         verify(info.options[info.options.length - 1] >= 16,
-            "Info text should reach +16")
+            "Info text should still reach +16")
     }
 
-    // The retired style row folded into Info text, so a label or heading keeps
-    // its emphasis instead of silently dropping back to the muted default.
-    function test_the_old_caption_style_migrates_into_info_text() {
+    // The old caption switch and the album-details cycle both fold into the new
+    // switches. An explicit switch wins however it arrives in the file.
+    function test_the_old_album_details_migrate_to_independent_switches() {
+        function details() {
+            return [config.albumInfoTitle, config.albumInfoArtist,
+                config.albumInfoYear, config.albumInfoDuration]
+        }
+
+        config.reset()
+        config.applyStored({ albumCaption: true })
+        compare(details()[0], true)
+        compare(details()[1], true)
+        compare(details()[2], true)
+        compare(details()[3], true)
+
+        config.reset()
+        config.applyStored({ albumCaption: false })
+        compare(details()[0], false)
+        compare(details()[1], false)
+        compare(details()[2], false)
+        compare(details()[3], false)
+
+        config.reset()
+        config.applyStored({ albumInfo: "off" })
+        compare(details()[0], false)
+        compare(details()[1], false)
+        compare(details()[2], false)
+        compare(details()[3], false)
+
+        config.reset()
+        config.applyStored({ albumInfo: "title" })
+        compare(details()[0], true, "title named the record")
+        compare(details()[1], false)
+        compare(details()[2], false)
+        compare(details()[3], false)
+
+        config.reset()
+        config.applyStored({ albumInfo: "artist" })
+        compare(details()[0], false)
+        compare(details()[1], true, "artist put the artist on the line")
+        compare(details()[2], false)
+        compare(details()[3], false)
+
+        config.reset()
+        config.applyStored({ albumInfo: "both" })
+        compare(details()[0], true)
+        compare(details()[1], true)
+        compare(details()[2], false)
+        compare(details()[3], false)
+
+        config.reset()
+        config.applyStored({ albumInfo: "full" })
+        compare(details()[0], true)
+        compare(details()[1], true)
+        compare(details()[2], true)
+        compare(details()[3], true)
+
+        config.reset()
+        config.applyStored({ albumInfo: "off", albumInfoYear: true })
+        compare(details()[0], false)
+        compare(details()[2], true, "an explicit switch wins")
+        config.applyStored({ albumInfo: "bogus", albumInfoDuration: true })
+        compare(details()[3], true, "a stale cycle is ignored")
+    }
+
+    // Style and size used to be tied together through Info text, which also
+    // sizes the Up next label and the status line. Those two keep their old size,
+    // while the album details take their own style and size from the same past.
+    // Version 3 changed that size from an offset to pixels, so older numbers are
+    // converted against the theme's 12px small text before the row sees them.
+    function test_album_detail_style_and_size_split_from_info_text() {
         config.reset()
         compare(config.fontCaption, config.codeDefaults.fontCaption)
+        compare(config.albumInfoSize, config.codeDefaults.albumInfoSize)
+        compare(config.albumDetailStyle, config.codeDefaults.albumDetailStyle)
+
+        config.reset()
+        config.applyStored({ fontCaption: 2 })
+        compare(config.fontCaption, 2)
+        compare(config.albumInfoSize, 14, "an old offset carries over in pixels")
+        compare(config.albumDetailStyle, "label")
+
+        config.reset()
         config.applyStored({ albumInfoStyle: "quiet" })
+        compare(config.albumDetailStyle, "muted")
         compare(config.fontCaption, 0)
         config.reset()
-        config.applyStored({ albumInfoStyle: "label" })
-        compare(config.fontCaption, 1)
-        config.reset()
         config.applyStored({ albumInfoStyle: "heading" })
-        compare(config.fontCaption, 4)
+        compare(config.albumDetailStyle, "heading")
+        compare(config.fontCaption, 4, "the old style keeps its Info text lift")
+        compare(config.albumInfoSize, 16, "heading's old lift becomes 16px")
         config.reset()
         config.applyStored({ albumInfoStyle: "heading", fontCaption: 6 })
         compare(config.fontCaption, 10)
+        compare(config.albumInfoSize, 22)
+        compare(config.albumDetailStyle, "heading")
         config.reset()
         config.applyStored({ albumInfoStyle: "heading", fontCaption: 16 })
-        compare(config.fontCaption, 16)
+        compare(config.fontCaption, 16, "the old lift stays inside the range")
+        compare(config.albumInfoSize, 28)
+        config.reset()
+        config.applyStored({ albumInfoSize: 6 })
+        compare(config.albumInfoSize, 18, "an explicit old offset carries over")
+
+        // A file written by this version keeps its pixel number as it is.
+        config.reset()
+        config.applyStored({ version: 3, albumInfoSize: 8,
+            albumDetailStyle: "muted", fontCaption: 3 })
+        compare(config.albumInfoSize, 8)
+        compare(config.albumDetailStyle, "muted", "an explicit style wins")
+        compare(config.fontCaption, 3, "Info text is independent again")
+        config.applyStored({ version: 3, albumInfoSize: 6 })
+        compare(config.albumInfoSize, 6, "the 6px floor is accepted")
+        config.applyStored({ version: 3, albumInfoSize: 7 })
+        compare(config.albumInfoSize, 6, "a value off the rungs is ignored")
+        config.applyStored({ version: 3, albumInfoSize: "nope" })
+        compare(config.albumInfoSize, 6, "an invalid size is ignored")
+
+        // A style chosen in the new card must not be read as the retired key:
+        // saving it and reloading leaves Info text exactly where it was.
+        config.reset()
+        config.applyStored({ version: 3, fontCaption: 6, albumDetailStyle: "heading" })
+        compare(config.fontCaption, 6)
+        compare(config.albumDetailStyle, "heading")
     }
 
     // The two large framed covers start at the fuller radius and can fall back
@@ -508,6 +646,8 @@ TestCase {
         compare(config.karaokeCoverRound, true)
         compare(config.codeDefaults.albumCoverRound, true)
         compare(config.codeDefaults.karaokeCoverRound, true)
+        compare(entryFor("albumCoverRound").label, "Rounded cover")
+        compare(entryFor("karaokeCoverRound").label, "Rounded cover")
     }
 
     // The library keeps its cover size under Artwork; the two larger framed
@@ -665,13 +805,14 @@ TestCase {
     // over the stale value however the two arrive in the file.
     function test_track_headers_are_independent_switches() {
         var rows = ["lyricsInfoTitle", "lyricsInfoArtist", "lyricsInfoAlbum",
-            "karaokeInfoTitle", "karaokeInfoArtist", "karaokeInfoAlbum"]
+            "karaokeInfoTitle", "karaokeInfoArtist", "karaokeInfoAlbum",
+            "karaokeInfoDuration"]
         var expected = ["Title above lyrics", "Artist above lyrics", "Album above lyrics",
-            "Title above lyrics", "Artist above lyrics", "Album above lyrics"]
+            "Show track title", "Show artist", "Show album", "Show track length"]
         for (var i = 0; i < rows.length; i++) {
             var e = entryFor(rows[i])
             verify(e !== null, rows[i] + " is missing")
-            compare(e.label, expected[i], rows[i] + " should say where the text goes")
+            compare(e.label, expected[i], rows[i] + " should use its tab's label")
             compare(e.options[0], true)
             compare(e.options[1], false)
             verify(e.after === undefined, rows[i] + " must be a top-level row")
@@ -697,6 +838,8 @@ TestCase {
         compare(config.codeDefaults.karaokeInfoTitle, true)
         compare(config.codeDefaults.karaokeInfoArtist, true)
         compare(config.codeDefaults.karaokeInfoAlbum, false)
+        compare(config.codeDefaults.karaokeInfoDuration, false,
+            "a track's length is opt-in, unlike the release details")
 
         config.reset()
         config.applyStored({ lyricsInfo: "off", karaokeInfo: "all" })
@@ -722,6 +865,14 @@ TestCase {
         compare(config.karaokeInfoAlbum, true, "an explicit switch wins")
         config.applyStored({ karaokeInfo: "bogus" })
         compare(config.karaokeInfoAlbum, true, "a stale cycle is ignored")
+
+        // Track length never belonged to the old header cycle, so an explicit
+        // switch survives it however the two arrive.
+        config.reset()
+        config.applyStored({ karaokeInfoDuration: true, karaokeInfo: "off" })
+        compare(config.karaokeInfoDuration, true, "an explicit length switch wins")
+        config.applyStored({ karaokeInfo: "all" })
+        compare(config.karaokeInfoDuration, true, "the old cycle never owned length")
 
         config.reset()
         config.applyStored({ lyricsInfoAlbum: true, lyricsInfo: "off" })

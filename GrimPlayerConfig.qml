@@ -169,12 +169,25 @@ Item {
         property bool upNextCover: true
         property int upNextCoverSize: 150
 
-        // What is named above the titles in album view: "off" leaves the surface
-        // to the songs, "title" names the record, "artist" names the artist,
-        // "both" names the two, and "full" adds the year and running time. How
-        // that line is drawn is no longer a second choice: Info text sets both
-        // its size and, as it grows, its weight from muted label to small heading.
-        property string albumInfo: "full"
+        // Which details make up album view's caption. Each piece has its own
+        // switch, the way karaoke's header does, so an artist can stand without
+        // the album and the year can join on its own. The rows are separate in
+        // the settings card and on screen rather than one combined cycle whose
+        // pieces had to be unpacked again at draw time.
+        property bool albumInfoTitle: true
+        property bool albumInfoArtist: true
+        property bool albumInfoYear: true
+        property bool albumInfoDuration: true
+        // How those details read, and the look karaoke's header borrows: "muted"
+        // is a quiet sleeve label, "label" gives them a little weight, and
+        // "heading" is the small heading both views now open with. Kept apart
+        // from size so a line can be enlarged without being shouted, or made
+        // heavier without growing.
+        property string albumDetailStyle: "heading"
+        // Absolute pixel size of the album details, with a 6px floor, independent
+        // of Info text, which now belongs to the Up next label and MPD status
+        // line. The caption always follows the titles' alignment.
+        property int albumInfoSize: 12
 
         // Album view's track list has its own type size and rhythm: the large
         // centred titles are read at a glance while the record plays, so the
@@ -368,12 +381,14 @@ Item {
         // room.
         property string karaokeAlign: "center"
         // Which details are written above karaoke's scrolling words. Each piece
-        // has its own switch, so an artist can be shown without a title and the
-        // album can join either. The header sits outside the scroll, so the
-        // details stay put while the words move.
+        // has its own switch, so the artist can stand without the title, the
+        // album can join either, and the track's own length can sit beneath them.
+        // The header sits outside the scroll, so the details stay put while the
+        // words move.
         property bool karaokeInfoTitle: true
         property bool karaokeInfoArtist: true
         property bool karaokeInfoAlbum: false
+        property bool karaokeInfoDuration: false
         // Where karaoke puts the cover: "side" sets it to the right of the
         // lyrics and shifts the text left, "background" lays a sized wash over
         // the view at low opacity behind the text, and "hide" leaves the lyrics
@@ -500,7 +515,9 @@ Item {
                     "stripSeekEdge", "progressInline", "quietTime", "coverBorder", "coverPlaceholder",
                     "coverBorderWidth", "coverRoundness", "albumCoverRound", "karaokeCoverRound",
                     "upNextCover", "upNextCoverSize",
-                    "albumInfo", "albumFont", "albumTrackSpacing",
+                    "albumInfoTitle", "albumInfoArtist", "albumInfoYear", "albumInfoDuration",
+                    "albumDetailStyle", "albumInfoSize",
+                    "albumFont", "albumTrackSpacing",
                     "trackAlign", "albumLyrics",
                     "repeatMode", "shuffleMode", "coverScale",
                     "albumCoverScale", "karaokeCoverScale",
@@ -515,7 +532,8 @@ Item {
                     "karaokeAlign", "karaokeFollow",
                     "lyricsDim", "lyricsResume", "lyricsSpacing", "lyricsWidth",
                     "lyricsCover", "karaokeFont", "karaokeInfoTitle", "karaokeInfoArtist",
-                    "karaokeInfoAlbum", "karaokeCover", "karaokeCoverOpacity", "karaokeBackgroundScale",
+                    "karaokeInfoAlbum", "karaokeInfoDuration", "karaokeCover",
+                    "karaokeCoverOpacity", "karaokeBackgroundScale",
                     "lyricsOffset", "lyricsClickSeek", "lyricsDownloads", "lyricsTracks"]
         for (var i = 0; i < keys.length; i++) {
             var k = keys[i]
@@ -523,9 +541,9 @@ Item {
         }
         // The schema this file was written under. Bumped only when the meaning of
         // a stored value changes rather than the value itself, so a load can tell
-        // an old file from a new one. The first such change renumbered the repeat
-        // modes (see Component.onCompleted).
-        out.version = 2
+        // an old file from a new one. The first renumbered the repeat modes; the
+        // second changed album details' size from a theme offset to pixels.
+        out.version = 3
         var body = JSON.stringify(out, null, 2)
         // The same FileView that reads the file writes it back, so there is one
         // code path for persistence rather than a native read beside a shell
@@ -541,6 +559,17 @@ Item {
             if (entries[i].key === key) return entries[i]
         }
         return null
+    }
+
+    // Album detail size was an offset from the theme's 12px small text; it is a
+    // pixel size now. Older files keep their look by adding the old offset to
+    // that base, snapped to the even rungs the row offers. An unreadable value
+    // is left alone so the option check below can keep the resting size.
+    function detailPixelSize(offset) {
+        var n = Number(offset)
+        if (!isFinite(n)) return NaN
+        var px = Math.round(12 + n)
+        return Math.max(6, Math.min(28, Math.round(px / 2) * 2))
     }
 
     // Applies a stored object over the defaults. Unknown keys are ignored and a
@@ -594,22 +623,62 @@ Item {
             obj.trackAlign = obj.albumAlign
         }
         // The album caption used to be a plain switch. A file that chose it keeps
-        // the same surface: on keeps the full caption, off shows none of it.
+        // the same surface: on keeps every detail, off shows none of them.
         if (obj.albumInfo === undefined && obj.albumCaption !== undefined) {
             obj.albumInfo = obj.albumCaption ? "full" : "off"
         }
-        // Caption style and caption size were two rows over the same line; Info
-        // text is one. Fold the old style's size lift into the stored offset so a
-        // label or heading keeps its emphasis instead of silently going quiet.
-        // An explicit Info text value still wins on its own; both together add
-        // the lift, clamped to the new range.
-        var oldStyleLift = obj.albumInfoStyle === "heading" ? 4
-            : obj.albumInfoStyle === "label" ? 1 : 0
+        // The single album-details cycle is now one switch per piece, the same
+        // shape the lyric headers use. "title" named the record, "artist" put
+        // the artist in its place, "both" added the artist beneath the record,
+        // and "full" added the year and running time. Fold that choice into the
+        // switches that replace it; an explicit switch always wins.
+        var oldAlbumInfo = obj.albumInfo
+        if (oldAlbumInfo === "off" || oldAlbumInfo === "title"
+                || oldAlbumInfo === "artist" || oldAlbumInfo === "both"
+                || oldAlbumInfo === "full") {
+            if (obj.albumInfoTitle === undefined)
+                obj.albumInfoTitle = oldAlbumInfo !== "off" && oldAlbumInfo !== "artist"
+            if (obj.albumInfoArtist === undefined)
+                obj.albumInfoArtist = oldAlbumInfo === "artist"
+                    || oldAlbumInfo === "both" || oldAlbumInfo === "full"
+            if (obj.albumInfoYear === undefined)
+                obj.albumInfoYear = oldAlbumInfo === "full"
+            if (obj.albumInfoDuration === undefined)
+                obj.albumInfoDuration = oldAlbumInfo === "full"
+        }
+        // Caption style and caption size were two rows over the same line before
+        // Info text took over, and Info text also sizes the Up next label and the
+        // MPD status line. Fold the old style's size lift into that shared offset
+        // so those two lines keep their look; the album details now take their
+        // own size and style from the same history. The old key is read only here
+        // so a style chosen in the new card can never be mistaken for it.
+        var oldCaptionStyle = obj.albumInfoStyle
+        var oldStyleLift = oldCaptionStyle === "heading" ? 4
+            : oldCaptionStyle === "label" ? 1 : 0
         if (oldStyleLift !== 0) {
             var oldInfoOffset = Number(obj.fontCaption)
             if (!isFinite(oldInfoOffset)) oldInfoOffset = 0
             obj.fontCaption = Math.max(-4,
                 Math.min(16, oldInfoOffset + oldStyleLift))
+        }
+        // Version 3 changed the detail size from an offset to a pixel size. An
+        // older file's stored number, or its Info-text offset where there was no
+        // detail row yet, is converted before the row's options are checked.
+        var legacyDetailSize = Number(obj.version || 0) < 3
+        var rawDetailSize = legacyDetailSize
+            ? (obj.albumInfoSize !== undefined ? obj.albumInfoSize : obj.fontCaption)
+            : (obj.albumInfoSize !== undefined ? obj.albumInfoSize : 12)
+        var infoBase = Number(rawDetailSize)
+        var infoFinite = isFinite(infoBase)
+        if (!infoFinite) infoBase = legacyDetailSize ? 0 : 12
+        if (legacyDetailSize && infoFinite) obj.albumInfoSize = detailPixelSize(infoBase)
+        if (obj.albumDetailStyle === undefined) {
+            if (oldCaptionStyle === "quiet") obj.albumDetailStyle = "muted"
+            else if (oldCaptionStyle === "label" || oldCaptionStyle === "heading")
+                obj.albumDetailStyle = oldCaptionStyle
+            else obj.albumDetailStyle = legacyDetailSize
+                ? (infoBase >= 4 ? "heading" : infoBase >= 1 ? "label" : "muted")
+                : "heading"
         }
         // Karaoke used to share the lyrics view's size. A file written before
         // the split has no karaokeFont, so seed it from the lyrics size: the
@@ -795,7 +864,14 @@ Item {
     readonly property int coverBorderWidth: store.coverBorderWidth
     readonly property bool upNextCover: store.upNextCover
     readonly property int upNextCoverSize: store.upNextCoverSize
-    readonly property string albumInfo: store.albumInfo
+    readonly property bool albumInfoTitle: store.albumInfoTitle
+    readonly property bool albumInfoArtist: store.albumInfoArtist
+    readonly property bool albumInfoYear: store.albumInfoYear
+    readonly property bool albumInfoDuration: store.albumInfoDuration
+    readonly property string albumDetailStyle: store.albumDetailStyle
+    readonly property int albumInfoSize: store.albumInfoSize
+    readonly property bool albumInfoVisible: store.albumInfoTitle || store.albumInfoArtist
+        || store.albumInfoYear || store.albumInfoDuration
     readonly property int albumFont: store.albumFont
     readonly property int albumTrackSpacing: store.albumTrackSpacing
     readonly property string trackAlign: store.trackAlign
@@ -855,6 +931,7 @@ Item {
     readonly property bool karaokeInfoTitle: store.karaokeInfoTitle
     readonly property bool karaokeInfoArtist: store.karaokeInfoArtist
     readonly property bool karaokeInfoAlbum: store.karaokeInfoAlbum
+    readonly property bool karaokeInfoDuration: store.karaokeInfoDuration
     readonly property string karaokeCover: store.karaokeCover
     readonly property real karaokeCoverOpacity: store.karaokeCoverOpacity
     readonly property int lyricsOffset: store.lyricsOffset
@@ -1365,32 +1442,65 @@ Item {
 
         // ---- Album view ----
         //
-        // The now-playing surface's own choices: what its details say, how large
-        // that line reads, where its titles and the lyrics sharing them sit,
-        // whether those lyrics share it, and the preview of the album that follows.
+        // The now-playing surface's own choices: which details say what and how
+        // they read, where the titles and the lyrics sharing them sit, whether
+        // those lyrics share it, and the preview of the album that follows.
         // They are not browser panes or a second lyric view, so they get a tab of
         // their own rather than sitting among the list and cover settings.
         {
-            key: "albumInfo",
+            key: "albumInfoTitle",
             section: "album",
-            label: "Album details",
-            hint: "Above the titles in album view: nothing, the album, the artist, both, or both with the year and running time",
-            options: ["off", "title", "artist", "both", "full"],
-            format: function (v) {
-                return v === "both" ? "Title & artist"
-                    : v === "full" ? "Full details" : root.titleText(v)
-            }
+            label: "Show album",
+            hint: "Write the record's name in album view's caption",
+            options: [true, false],
+        },
+        {
+            key: "albumInfoArtist",
+            section: "album",
+            label: "Show artist",
+            hint: "Write the record's artist in album view's caption, whether or not the album is named",
+            options: [true, false],
+        },
+        {
+            key: "albumInfoYear",
+            section: "album",
+            label: "Show year",
+            hint: "Write the record's release year from its tags in album view's caption",
+            options: [true, false],
+        },
+        {
+            key: "albumInfoDuration",
+            section: "album",
+            label: "Show album length",
+            hint: "Write the record's total playing time in album view's caption",
+            options: [true, false],
+        },
+        {
+            key: "albumDetailStyle",
+            section: "album",
+            label: "Detail style",
+            hint: "Draw album view's caption and karaoke's header as a muted sleeve label, a heavier label, or a small heading; separate from their size",
+            options: ["muted", "label", "heading"],
+            dependsOn: function () { return root.albumInfoVisible },
+            format: root.titleText
+        },
+        {
+            key: "albumInfoSize",
+            section: "album",
+            label: "Detail size",
+            hint: "Album view's caption and karaoke's header in pixels, from 6px up; independent of the Up next label and MPD status line",
+            // An absolute ramp, so 12px is the resting size and nothing can fall
+            // below the 6px floor. The style row carries the weight now, so
+            // growing the type no longer changes how heavily it is drawn.
+            options: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28],
+            dependsOn: function () { return root.albumInfoVisible },
+            format: function (v) { return v + " px" }
         },
         {
             key: "fontCaption",
             section: "album",
             label: "Info text",
-            hint: "Album details above the titles, the Up next label and the MPD status line, as an offset from the theme. Larger values also make the album details heavier, from muted label to small heading",
-            // One control now owns both the size and the emphasis of the album
-            // line. The positive ramp is deliberately longer than the other font
-            // offsets: this is the line people want to push furthest when the
-            // panel is read from across the room. Five steps up to the old top,
-            // then wider rungs so +16 is reachable without a long walk.
+            hint: "Size of the Up next label and the MPD status line, as an offset from the theme; album view's own details have Detail size",
             options: [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16],
             format: root.deltaText
         },
@@ -1452,7 +1562,7 @@ Item {
         {
             key: "albumCoverRound",
             section: "album",
-            label: "Rounder cover",
+            label: "Rounded cover",
             hint: "Give album view's cover a fuller 20px corner radius instead of the global Artwork rounding",
             options: [true, false],
         },
@@ -1595,22 +1705,29 @@ Item {
         {
             key: "karaokeInfoTitle",
             section: "karaoke",
-            label: "Title above lyrics",
+            label: "Show track title",
             hint: "Write the playing track's title on the line above the karaoke words",
             options: [true, false],
         },
         {
             key: "karaokeInfoArtist",
             section: "karaoke",
-            label: "Artist above lyrics",
+            label: "Show artist",
             hint: "Write the playing track's artist on the line above the karaoke words",
             options: [true, false],
         },
         {
             key: "karaokeInfoAlbum",
             section: "karaoke",
-            label: "Album above lyrics",
-            hint: "Write the playing track's album on the line above the karaoke words",
+            label: "Show album",
+            hint: "Write the playing track's album name on the line above the karaoke words",
+            options: [true, false],
+        },
+        {
+            key: "karaokeInfoDuration",
+            section: "karaoke",
+            label: "Show track length",
+            hint: "Write the playing track's duration on the line above the karaoke words",
             options: [true, false],
         },
         {
@@ -1662,7 +1779,7 @@ Item {
         {
             key: "karaokeCoverRound",
             section: "karaoke",
-            label: "Rounder cover",
+            label: "Rounded cover",
             hint: "Give karaoke's side cover a fuller 20px corner radius instead of the global Artwork rounding; a background cover stays square",
             options: [true, false],
             dependsOn: function () { return store.karaokeCover === "side" },

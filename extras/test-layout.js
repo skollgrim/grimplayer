@@ -20,6 +20,15 @@ const near = (actual, expected, what) =>
     assert.ok(Math.abs(actual - expected) < 1e-9,
         (what || "value") + ": expected " + expected + ", got " + actual)
 
+check("centeredOffset: centres what fits, pins what does not", () => {
+    assert.equal(Layout.centeredOffset(600, 400), 100)
+    assert.equal(Layout.centeredOffset(599, 400), 100)
+    assert.equal(Layout.centeredOffset(400, 400), 0)
+    assert.equal(Layout.centeredOffset(400, 600), 0)
+    assert.equal(Layout.centeredOffset("600", "400"), 100)
+    assert.equal(Layout.centeredOffset(null, undefined), 0)
+})
+
 // ---- artwork share ----
 
 check("coverScalePct: auto reads the placement, pinned reads the setting", () => {
