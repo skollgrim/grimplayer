@@ -1363,6 +1363,10 @@ Item {
     // callback on "Writing...".
     property var coverRequestQueue: []
     property var coverCurrent: null
+    // The queue entry being run: cache-clearing commands are skipped when no
+    // mutating command in this request succeeded, so the derived files stay in
+    // place rather than being removed by a Save that changed nothing.
+    property var coverCurrentEntry: null
 
     // action is "set" (with an image path) or "remove".
     function applyCover(entries, action, image, onDone) {
@@ -1389,31 +1393,38 @@ Item {
         }
 
         var queue = []
+        var mutating = 0
         // Nothing writable in the selection: leave the override and the cache
         // alone rather than recording an intent no file carries.
         if (files.length > 0 && (write || action === "remove")) {
-            // The decision is remembered per album before anything runs, so the
-            // probe that follows `coversChanged` reads the new intent rather than
-            // the sidecar it would otherwise settle on. A "set" says the embedded
-            // picture is the one to show; a "remove" says show nothing. Neither
-            // writes to the album folder.
-            for (var od = 0; od < dirs.length; od++) {
-                root.rememberCoverOverride(dirs[od], write ? "embedded" : "none")
-            }
-            // One cache per directory, since the extraction is an album-level fact;
-            // dropping it lets the probe pick up the picture the files now hold.
-            for (var d = 0; d < dirs.length; d++) {
-                queue.push(root.clearCachedCoverCommand(dirs[d]))
-            }
+            // Mutating commands run first. The remembered decision is written in
+            // finishCover(), and only when one of them succeeded: writing it here
+            // would record an intent no file carries if the tagger refuses every
+            // command. A cache clear is last because deleting it on a total failure
+            // would hide a cover nothing changed.
             for (var f = 0; f < files.length; f++) {
                 var cmds = root.embeddedCoverCommands(files[f], write ? image : "")
-                for (var c = 0; c < cmds.length; c++) queue.push(cmds[c])
+                for (var c = 0; c < cmds.length; c++) {
+                    queue.push({ command: cmds[c], cache: false })
+                    mutating++
+                }
+            }
+            for (var d = 0; d < dirs.length; d++) {
+                queue.push({ command: root.clearCachedCoverCommand(dirs[d]), cache: true })
             }
         }
 
         root.coverRequestQueue.push({
             queue: queue,
-            result: { changed: queue.length > 0, failed: 0, skipped: skipped, dirs: dirs },
+            result: {
+                changed: mutating > 0,
+                failed: 0,
+                succeeded: 0,
+                skipped: skipped,
+                dirs: dirs,
+                desired: write ? "embedded" : (action === "remove" ? "none" : ""),
+                oldOverrides: {}
+            },
             action: write ? "set" : (action === "remove" ? "remove" : ""),
             dirs: dirs,
             onDone: typeof onDone === "function" ? onDone : null
@@ -1427,6 +1438,12 @@ Item {
         root.coverCurrent = req
         root.coverQueue = req.queue
         root.coverResult = req.result
+        // Snapshot the live decisions when this request starts. A queued second
+        // Save must not restore the state a first Save had before it ran.
+        for (var d = 0; d < req.result.dirs.length; d++) {
+            var dir = req.result.dirs[d]
+            req.result.oldOverrides[dir] = root.coverOverrideFor(dir)
+        }
         // Remembered when the request starts, not in finishCover, so the panel
         // reads the action that goes with the albums in `dirs` even if another
         // edit arrives while this one is still running.
@@ -1437,24 +1454,54 @@ Item {
     }
 
     function runNextCover() {
-        if (root.coverQueue.length === 0) { root.finishCover(); return }
-        coverTagger.command = root.coverQueue.shift()
-        coverTagger.running = true
+        while (root.coverQueue.length > 0) {
+            var entry = root.coverQueue.shift()
+            // No file was rewritten, so no derived file is stale either. Skipping
+            // the cache clear here is what keeps a failed Save from removing a
+            // cover the edit never replaced.
+            if (entry.cache && root.coverResult.succeeded === 0) continue
+            root.coverCurrentEntry = entry
+            coverTagger.command = entry.command
+            coverTagger.running = true
+            return
+        }
+        root.coverCurrentEntry = null
+        root.finishCover()
     }
 
     function finishCover() {
         var result = root.coverResult
-        // Changed files need an `update` before MPD's tree can show them, and the
-        // panel needs telling regardless: its probe keys on the album directory,
-        // which has not changed, so it would not otherwise notice the new cover.
-        // A failure in one command still leaves the others done, so neither is
-        // held back by it; the count is what the editor reports.
-        if (result.changed) {
+        var applied = result.succeeded > 0
+        if (applied) {
+            // Record the decision now that a file carries it, so the probe behind
+            // `coversChanged` reads the new intent rather than the sidecar it
+            // would otherwise settle on. Re-asserting it here also repairs a
+            // failed earlier request that reverted its own write while this one
+            // was still queued.
+            for (var s = 0; s < result.dirs.length; s++) {
+                root.rememberCoverOverride(result.dirs[s], result.desired)
+            }
+            // Changed files need an `update` before MPD's tree can show them, and
+            // the panel needs telling regardless: its probe keys on the album
+            // directory, which has not changed, so it would not otherwise notice
+            // the new cover.
             root.send("update")
             root.coversChanged()
+        } else if (result.changed) {
+            // Every mutating command failed, so no file carries the intent. Put
+            // the pre-request decisions back and clear `changed` so the editor
+            // reports the failure rather than claiming a cover was set.
+            for (var d = 0; d < result.dirs.length; d++) {
+                var dir = result.dirs[d]
+                root.rememberCoverOverride(dir, result.oldOverrides[dir] || "")
+            }
+            result.changed = false
         }
+        // A mixed batch keeps the overrides and the cache clears: some files did
+        // change, so the probe has to look again even though others were refused.
         var req = root.coverCurrent
         root.coverCurrent = null
+        root.coverCurrentEntry = null
         if (req && req.onDone) req.onDone(result)
         Qt.callLater(root.runNextCoverRequest)
     }
@@ -1465,8 +1512,12 @@ Item {
         command: []
         onExited: function (exitCode) {
             // A refused file -- permissions, a truncated tag -- is counted and the
-            // rest carried on with, the same as the tagger above.
+            // rest carried on with, the same as the tagger above. Cache commands
+            // are derived cleanup, not a cover change, so only mutating commands
+            // decide whether an override and an MPD update are warranted.
             if (exitCode !== 0) root.coverResult.failed++
+            else if (root.coverCurrentEntry && !root.coverCurrentEntry.cache)
+                root.coverResult.succeeded++
             Qt.callLater(root.runNextCover)
         }
     }

@@ -1153,7 +1153,17 @@ Item {
 
     // The album has been found to have no cover anywhere. Drop the held cover so
     // the placeholder takes over instead of the previous album's art lingering.
-    onNoArtChanged: if (root.noArt) root.heldSource = ""
+    // The palette's source has to go with it: `resolvedSource` is only assigned
+    // when a picture reaches Ready, so it still names the last album here, and
+    // leaving it would let a cached palette for that album be mistaken for this
+    // one's. `paletteSource` is the quantizer's claim on the held colours, so it
+    // must not keep claiming them for a source that no longer exists.
+    onNoArtChanged: if (root.noArt) {
+        root.heldSource = ""
+        root.resolvedSource = ""
+        root.quantizeSource = ""
+        root.paletteSource = ""
+    }
 
     Connections {
         target: root.mpd

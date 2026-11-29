@@ -31,6 +31,12 @@ var HOLD = "hold"
 // already known for it (or null).
 function pick(state, source, cached) {
     if (!state.adaptive) return { action: RESET }
+    // A finished no-art probe outranks the cache. The source may still name the
+    // previous album: the panel reads it from the Image's last Ready state, and
+    // a new probe clears that only when it resolves a new picture. Applying the
+    // old album's cached colours here would leave its theme on an album whose
+    // cover walk finished with nothing at all.
+    if (state.noArt) return { action: RESET }
     // A cache hit is the whole point of the cache: on a revisit the cover skips
     // the colour pass, so there is nothing else to apply.
     if (cached) return { action: DERIVED, palette: cached }
@@ -46,11 +52,9 @@ function pick(state, source, cached) {
             && state.paletteSize > 0)
         return { action: APPLY }
 
-    // The probe has finished and this cover has no artwork at all, so there is
-    // nothing to wait for. An empty or still-probing cover holds instead: the
-    // Image reports Error between candidates, and resetting on that would flash
-    // the theme through between tracks.
-    if (state.noArt) return { action: RESET }
+    // An empty or still-probing cover holds instead: the Image reports Error
+    // between candidates, and resetting on that would flash the theme through
+    // between tracks.
     return { action: HOLD }
 }
 

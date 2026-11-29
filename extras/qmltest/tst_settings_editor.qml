@@ -95,4 +95,61 @@ TestCase {
         card.editMode = false
         tryCompare(input, "editorActive", false)
     }
+
+    function test_clicking_a_slider_closes_the_old_text_draft_first() {
+        var textEntry = entryFor("musicDir")
+        var sliderEntry = entryFor("uiScale")
+        verify(textEntry !== null && sliderEntry !== null)
+
+        config.beginTextEdit(textEntry)
+        card.editMode = true
+        compare(config.textEditKey, "musicDir")
+
+        var calls = []
+        card.indexRequested.connect(function (i) { calls.push(["index", i]) })
+        card.editModeRequested.connect(function (on) { calls.push(["edit", on]) })
+
+        var track = findChild(card, "sliderTrack-uiScale")
+        verify(track !== null, "the uiScale row has no slider track")
+        track.pick(0)
+
+        // caretAt() requests the new row and leaves edit mode in one step, so
+        // the panel's edit-mode handler commits the draft while `textEditKey`
+        // still names the row that was being typed into.
+        verify(calls.length >= 2, "the slider did not ask the panel to move")
+        compare(calls[0][0], "index")
+        verify(typeof calls[0][1] === "number", "no caret index was requested")
+        compare(calls[1][0], "edit")
+        compare(calls[1][1], false)
+
+        card.editMode = false
+    }
+
+    function test_native_editor_forwards_only_command_keys() {
+        var forwarded = []
+        card.keyForwarded.connect(function (event) { forwarded.push(event.key) })
+
+        var up = { key: Qt.Key_Up, modifiers: 0, text: "", accepted: false }
+        verify(card.forwardKey(up), "Up should leave the text editor")
+        verify(up.accepted, "a forwarded key must not also reach the TextInput")
+
+        var altL = { key: Qt.Key_L, modifiers: Qt.AltModifier, text: "l", accepted: false }
+        verify(card.forwardKey(altL), "Alt+L should leave the text editor")
+        verify(altL.accepted, "an Alt chord must not insert its character")
+
+        var ctrlUp = { key: Qt.Key_Up, modifiers: Qt.ControlModifier, text: "", accepted: false }
+        verify(card.forwardKey(ctrlUp), "Ctrl+Up should keep its transport meaning")
+
+        var letter = { key: Qt.Key_A, modifiers: 0, text: "a", accepted: false }
+        verify(!card.forwardKey(letter), "typing must stay in the TextInput")
+        verify(!letter.accepted)
+
+        var paste = { key: Qt.Key_V, modifiers: Qt.ControlModifier, text: "", accepted: false }
+        verify(!card.forwardKey(paste), "native Ctrl+V must remain native")
+
+        compare(forwarded.length, 3)
+        compare(forwarded[0], Qt.Key_Up)
+        compare(forwarded[1], Qt.Key_L)
+        compare(forwarded[2], Qt.Key_Up)
+    }
 }

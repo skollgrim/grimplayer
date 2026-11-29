@@ -90,11 +90,15 @@ check("an unresolved source keeps empty quantizer colours (legacy match)", () =>
         Sync.HOLD)
 })
 
-check("cache hits and resets are mutually exclusive and ordered", () => {
-    // Adaptive off beats everything; the cache beats the race guard.
+check("a finished no-art probe outranks the cache", () => {
+    // Adaptive off beats everything; so does a cover walk that finished with
+    // nothing, even when the source still names the previous album and that
+    // album's palette is cached.
     assert.equal(Sync.pick(state({ adaptive: false }), "file:///new.jpg", CACHED).action,
         Sync.RESET)
     assert.equal(Sync.pick(state({ noArt: true }), "file:///new.jpg", CACHED).action,
+        Sync.RESET)
+    assert.equal(Sync.pick(state({}), "file:///new.jpg", CACHED).action,
         Sync.DERIVED)
 })
 

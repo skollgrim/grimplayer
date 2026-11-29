@@ -1008,6 +1008,12 @@ Item {
     // nothing, and once a close destroys the surface the workspace stays marked
     // active, so every later press toggles an empty workspace. Owning it here
     // makes one press open the panel, and a close leaves nothing behind.
+    //
+    // Exposed for the shell's isPluginOpen(): it prefers this over its own
+    // openPanelIds set when a keepLoaded panel supplies it. Without it, a path
+    // that shows the panel directly (the editTags IPC) leaves the shell thinking
+    // the panel is still closed, so the next toggle summons instead of hiding.
+    readonly property bool opened: window.visible
     property bool closingFromHost: false
 
     // keepSelection is for the editTags IPC: the tag editor works from whatever
@@ -3165,7 +3171,11 @@ Item {
             // so an onVisibleChanged here would never fire.
             Component.onCompleted: Qt.callLater(function () { if (!root.tagOpen) keyCatcher.forceActiveFocus() })
 
-            Keys.onPressed: function (event) {
+            // Shared key entry point. The catcher calls this when it holds focus;
+            // the settings card forwards the command keys its native text editor
+            // cannot handle. One body means a key means the same thing whichever
+            // item Qt delivered it to.
+            function handle(event) {
                 var handled = true
 
                 // Any key means the compositor has hidden the pointer, so the
@@ -3291,12 +3301,12 @@ Item {
                 // browser underneath must not answer j/k while the card is up, or
                 // the caret moves in a list nobody can see.
                 //
-                // Two modes. Browsing: all four arrows, and the hjkl equivalents,
-                // walk the card -- up/down a tab's rows, left/right across tabs.
-                // Editing: a slider is open, so left/right belong to it and
-                // up/down go back to moving the caret. Enter is the toggle for
-                // the plain switches and the way into a slider, which is the
-                // only reason edit mode exists at all.
+                // The card's own text editor owns every printable key, caret
+                // move and native shortcut while a path is open; it forwards the
+                // command keys it cannot handle (Up/Down, Alt, Ctrl transport)
+                // back here. Slider rows still use edit mode: left/right adjust
+                // the value and up/down move the caret. Enter toggles plain
+                // switches and opens sliders, which is why edit mode exists.
                 if (root.settingsOpen) {
                     var count = prefs.visibleEntries.length
                     var entry = count > 0 ? prefs.visibleEntries[Math.max(0, Math.min(root.settingIndex, count - 1))] : null
@@ -3308,75 +3318,6 @@ Item {
                     var isNumeric = editable && prefs.isSlider(entry)
                     var isText = editable && prefs.isText(entry)
                     var isAction = editable && prefs.isAction(entry)
-
-                    // A free-text row's edit mode has its own keymap: the typed
-                    // characters are the value, so only the keys that leave the
-                    // editor are commands. Everything printable goes to the
-                    // draft, including Space, which is a legal path character.
-                    if (root.settingsEditMode && prefs.textEditKey !== "") {
-                        switch (event.key) {
-                        case Qt.Key_Escape:
-                            // Cancel, not commit: Esc is the way back out of a
-                            // path that was typed wrong.
-                            prefs.endTextEdit(false)
-                            root.settingsEditMode = false
-                            break
-                        case Qt.Key_Return:
-                        case Qt.Key_Enter:
-                            root.settingsEditMode = false
-                            break
-                        case Qt.Key_Backspace:
-                            prefs.textBackspace()
-                            break
-                        case Qt.Key_Delete:
-                            prefs.textDelete()
-                            break
-                        case Qt.Key_Left:
-                            prefs.textMoveCaret(-1)
-                            break
-                        case Qt.Key_Right:
-                            prefs.textMoveCaret(1)
-                            break
-                        case Qt.Key_Home:
-                            prefs.textCaretToEdge(-1)
-                            break
-                        case Qt.Key_End:
-                            prefs.textCaretToEdge(1)
-                            break
-                        case Qt.Key_A:
-                            if (ctrl) {
-                                prefs.textClear()
-                                break
-                            }
-                            // A plain 'a' is part of the path; fall through.
-                        case Qt.Key_AsciiTilde:
-                            // The tilde key is labelled AsciiTilde almost
-                            // everywhere, but some layouts send it with no
-                            // event.text. Use the text when it is there (an
-                            // unshifted backtick is a legal path character) and
-                            // fall back to "~", which the normaliser expands to
-                            // the home folder on save.
-                            prefs.textKeyStroke(event.text && event.text.length > 0
-                                ? event.text : "~")
-                            break
-                        case Qt.Key_Up:
-                            root.settingsEditMode = false
-                            root.moveSettingRows(-1)
-                            break
-                        case Qt.Key_Down:
-                            root.settingsEditMode = false
-                            root.moveSettingRows(1)
-                            break
-                        default:
-                            if (!ctrl && !alt && event.text && event.text.length > 0
-                                    && event.text.charCodeAt(0) >= 32)
-                                prefs.textKeyStroke(event.text)
-                            else
-                                handled = false
-                        }
-                        if (handled) event.accepted = true
-                        return
-                    }
 
                     switch (event.key) {
                     case Qt.Key_Escape:
@@ -3612,6 +3553,8 @@ Item {
                 }
                 if (handled) event.accepted = true
             }
+
+            Keys.onPressed: function (event) { keyCatcher.handle(event) }
         }
 
         // Last child of the window, so it stacks over the panes and the key
@@ -3649,6 +3592,7 @@ Item {
                 // caret the card has stopped showing.
                 onIndexRequested: function (i) { root.settingIndex = i }
                 onEditModeRequested: function (on) { root.settingsEditMode = on }
+                onKeyForwarded: function (event) { keyCatcher.handle(event) }
                 onDismissed: { root.settingsOpen = false; root.settingsEditMode = false }
             }
         }
@@ -4116,8 +4060,9 @@ Item {
 
     // Reached from outside the window as well as from inside it, so the editor can
     // be opened on whatever is selected without the panel having to be focused
-    // first. The panel is summoned first: openTagEditor only sets the editor's
-    // state, and an editor on a hidden window is invisible.
+    // first. The panel is shown directly: openTagEditor only sets the editor's
+    // state, and an editor on a hidden window is invisible. `opened` above keeps
+    // the shell's own open-state bookkeeping in step with this path.
     IpcHandler {
         target: "skollgrim.grimplayer"
         function editTags(): void {

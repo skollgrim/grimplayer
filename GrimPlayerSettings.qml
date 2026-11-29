@@ -65,6 +65,10 @@ Item {
     // every later keyboard move would stop reaching the card.
     signal indexRequested(int index)
     signal editModeRequested(bool on)
+    // The native editor handles text itself, but command keys have to reach the
+    // panel's one key handler. `forwardKey` accepts the keys it hands over; the
+    // panel then runs the same code it runs for the catcher.
+    signal keyForwarded(var event)
     signal dismissed()
 
     // The card renders the config's tabs directly. Each tab arrives as a
@@ -95,6 +99,35 @@ Item {
     function caretAt(i) {
         root.indexRequested(i)
         root.editModeRequested(false)
+    }
+
+    // The text field owns typing, selection, the caret and the native text
+    // shortcuts. Only keys that would otherwise be swallowed by the editor are
+    // handed to the panel: Up/Down leave the field for another row, Alt opens a
+    // view or changes a presentation setting, and the Ctrl transport keys keep
+    // their meaning while a path is being typed. Everything else stays here.
+    function forwardKey(event) {
+        var alt = (event.modifiers & Qt.AltModifier) !== 0
+        var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+        var upDown = !alt && !ctrl
+            && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)
+        var transport = ctrl && !alt
+            && (event.key === Qt.Key_Up || event.key === Qt.Key_Down
+                || event.key === Qt.Key_Left || event.key === Qt.Key_Right
+                || event.key === Qt.Key_M || event.key === Qt.Key_S
+                || event.key === Qt.Key_R)
+        var altCommand = alt && (event.key === Qt.Key_S || event.key === Qt.Key_T
+            || event.key === Qt.Key_L || event.key === Qt.Key_K
+            || event.key === Qt.Key_A || event.key === Qt.Key_C
+            || event.key === Qt.Key_O || event.key === Qt.Key_P
+            || event.key === Qt.Key_Equal || event.key === Qt.Key_Plus
+            || event.key === Qt.Key_Minus || event.key === Qt.Key_Underscore)
+        if (!upDown && !transport && !altCommand) return false
+        // Accepting here stops the native field from also inserting whatever
+        // character an Alt chord produced.
+        event.accepted = true
+        root.keyForwarded(event)
+        return true
     }
 
     // Remember where the caret sits inside its tab, so a later return to that
@@ -307,6 +340,7 @@ Item {
                         }
 
                         MouseArea {
+                            objectName: "sliderTrack-" + String(row.entryData && row.entryData.key ? row.entryData.key : "")
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -316,7 +350,13 @@ Item {
                                 if (row.opts.length === 0) return
                                 var f = Math.max(0, Math.min(1, mx / width))
                                 var i = Math.round(f * (row.opts.length - 1))
-                                root.indexRequested(row.visIndex)
+                                // Move the caret through the same path as a keyboard
+                                // move, so an open text draft is committed before the
+                                // index changes. Setting the index first would leave
+                                // `textEditKey` on the old row with edit mode still
+                                // true, and the native editor would keep taking keys
+                                // for a draft the user can no longer see.
+                                root.caretAt(row.visIndex)
                                 if (!root.config) return
                                 root.config.assign(row.entryData, row.opts[i])
                                 // Debounced inside the config, so a drag is one
@@ -360,8 +400,8 @@ Item {
                         // rolled keymap kept getting wrong: a caret that blinks
                         // and scrolls with a long path, native selection and paste,
                         // and whatever character the layout produces for the tilde
-                        // key. The panel's keymap stays as a fallback for shells
-                        // that do not hand focus to this item.
+                        // key. Command keys this field cannot own are forwarded to
+                        // the panel's shared handler instead of being duplicated here.
                         TextInput {
                             id: draftInput
                             objectName: "draftInput"
@@ -385,8 +425,9 @@ Item {
 
                             // Plain property rather than a binding: Qt owns every
                             // keystroke and paste, and the two connections below
-                            // mirror the result into the draft and pick up edits
-                            // that came through the panel's fallback keymap.
+                            // mirror that result into the config's draft so an
+                            // Esc, a caret move or a save reads the same text
+                            // the field is showing.
                             text: ""
                             // Guards the two-way mirror: a programmatic change
                             // from either side must not bounce straight back as
@@ -468,14 +509,18 @@ Item {
                                 }
                                 // Some layouts send the tilde key with no text.
                                 // Without this the native input would swallow a
-                                // key that typed nothing, and the panel's fallback
-                                // would never see it. An unshifted backtick still
-                                // arrives as text and stays a legal path character.
+                                // key that typed nothing. An unshifted backtick
+                                // still arrives as text and stays a legal path
+                                // character.
                                 if (event.key === Qt.Key_AsciiTilde
                                         && (!event.text || event.text.length === 0)) {
                                     if (root.config) root.config.textKeyStroke("~")
                                     event.accepted = true
                                 }
+                                // Text editing stays native; the command keys
+                                // picked out by forwardKey travel to the panel's
+                                // shared handler instead.
+                                root.forwardKey(event)
                             }
                             Keys.onReturnPressed: function (event) {
                                 event.accepted = true
