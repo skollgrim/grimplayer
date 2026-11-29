@@ -310,19 +310,15 @@ Item {
         // which is the maximised-window fault the frame subtraction exists to
         // fix. Harmless when auto was already the mode and the values are fresh.
         function onCoverBandModeChanged() { root.readFrame() }
-        // Turning a surface's following back on should pick up the playing line
-        // at once rather than leave that reader waiting for the next scroll.
-        // Clear only its own pause, and only scroll when that surface is on
-        // screen -- changing the reading view's setting must not yank karaoke.
-        function onLyricsFollowChanged() {
-            if (prefs.lyricsFollow !== "follow") return
-            root.lyricsFollowPaused = false
-            if (!root.karaokeView) root.scrollToCurrentLyric()
-        }
+        // Turning following back on should pick up the playing line at once
+        // rather than leave that reader waiting for the next scroll. Clear both
+        // surfaces' pauses, then scroll only the one on screen, so a change made
+        // in the settings card cannot yank the other one.
         function onKaraokeFollowChanged() {
             if (prefs.karaokeFollow !== "follow") return
+            root.lyricsFollowPaused = false
             root.karaokeFollowPaused = false
-            if (root.karaokeView) root.scrollToCurrentLyric()
+            root.scrollToCurrentLyric()
         }
         // A new library root has to reach the service immediately: the next
         // tag save, artwork extraction or lyrics lookup must not still use the
@@ -610,7 +606,7 @@ Item {
     // margin gives way on its own as the cover grows to fill the pane.
     readonly property int bandPadding: Math.round(14 * prefs.uiScale)
     readonly property int floatGutter: Math.round(20 * prefs.uiScale)
-    // The reading views (album and karaoke) frame their art against the same
+    // The word surfaces (album and karaoke) frame their art against the same
     // margin, so switching between them does not press the cover to the edge.
     readonly property int readingMargin: Math.round(40 * prefs.uiScale)
     // Everything above the footer strip: the lists and the artwork pane.
@@ -823,8 +819,7 @@ Item {
     property int albumIndex: 0
     property int trackIndex: 0
 
-    // ---- lyrics view (Alt+L) ----
-    property bool lyricsView: false
+    // ---- lyrics ----
     property string lyricsText: ""
     property var lyricsLines: []
     property int currentLyricLine: -1
@@ -848,15 +843,16 @@ Item {
     property bool lyricsSearching: false
     // Follow the current line until the reader scrolls away. A manual scroll
     // pauses following for a few seconds rather than fighting the wheel. The two
-    // surfaces have separate highlight settings now, so each keeps its own pause
-    // too; switching views must not carry one surface's manual scroll to the other.
+    // surfaces keep separate pauses, so scrolling karaoke cannot cut short the
+    // pause the words beside album view's titles are holding, or the other way
+    // round.
     property bool lyricsFollowPaused: false
     property bool karaokeFollowPaused: false
     readonly property bool activeFollowPaused: root.karaokeView
         ? root.karaokeFollowPaused : root.lyricsFollowPaused
-    // Karaoke presentation: the lyrics view with the browser's chrome gone and
-    // the text set large. Alt+K toggles it in the open player, the way Alt+L
-    // toggles the lyrics view; Esc leaves it for the browser.
+    // Karaoke: the words on their own surface, with the browser's chrome gone
+    // and the text set large. Alt+K toggles it in the open player; Esc leaves it
+    // for the browser.
     property bool karaokeView: false
     // Karaoke keeps its own bar state. It starts barless even when the saved
     // preference says show -- the words own the window there -- and Alt+P flips
@@ -868,12 +864,11 @@ Item {
     // right. It reuses the browser's selection, so j/k, typeahead and Enter keep
     // working; entering the view snaps that selection to the playing album.
     property bool albumView: false
-    // The one view that is showing. The three flags above are alternatives, not
-    // layers: entering one clears the other two. Named here so a mode key can
-    // tell "switch to this view" from "its key again leaves for the browser".
+    // The one view that is showing. The two flags above are alternatives, not
+    // layers: entering one clears the other. Named here so a mode key can tell
+    // "switch to this view" from "its key again leaves for the browser".
     readonly property string viewName: root.albumView ? "album"
-        : root.karaokeView ? "karaoke"
-        : root.lyricsView ? "lyrics" : "browser"
+        : root.karaokeView ? "karaoke" : "browser"
     readonly property int lyricsScrollStep: Math.max(1, Math.round(48 * prefs.uiScale))
 
     // The settings card and the key reference are both modal: while either is up
@@ -921,38 +916,6 @@ Item {
     readonly property string albumViewYear: root.albumYearText(root.albumViewAlbum)
     readonly property string albumViewDuration: root.albumDurationText(root.albumViewAlbum)
 
-    // The record that is playing, read from MPD's own location map rather than
-    // from the browser's selection. The lyrics view's companion column shows
-    // this album, so the words and the titles stay in step even when the caret
-    // is somewhere else in the library.
-    readonly property var playingLocation: {
-        if (!root.mpd || !root.mpd.current || !root.mpd.current.file) return null
-        var locations = root.mpd.trackLocations
-        return locations ? (locations[String(root.mpd.current.file)] || null) : null
-    }
-    readonly property var playingArtist: {
-        var loc = root.playingLocation
-        if (!loc || loc.artist < 0 || loc.artist >= root.artistList.length) return null
-        return root.artistList[loc.artist]
-    }
-    readonly property var playingAlbum: {
-        var loc = root.playingLocation
-        var artist = root.playingArtist
-        if (!loc || !artist || !artist.albums
-                || loc.album < 0 || loc.album >= artist.albums.length) return null
-        return artist.albums[loc.album]
-    }
-    readonly property var playingAlbumTracks:
-        root.playingAlbum && root.playingAlbum.tracks ? root.playingAlbum.tracks : []
-    readonly property int playingAlbumTrackIndex: {
-        var loc = root.playingLocation
-        if (!loc || root.playingAlbumTracks.length === 0) return -1
-        return Math.max(0, Math.min(loc.track, root.playingAlbumTracks.length - 1))
-    }
-    readonly property string playingAlbumTitle: root.albumNameText(root.playingAlbum)
-    readonly property string playingArtistName: root.artistNameText(root.playingArtist)
-    readonly property string playingAlbumYear: root.albumYearText(root.playingAlbum)
-    readonly property string playingAlbumDuration: root.albumDurationText(root.playingAlbum)
     readonly property string albumViewEmptyText: {
         if (!root.mpd) return "Waiting for MPD…"
         if (!root.mpd.connected)
@@ -1055,13 +1018,13 @@ Item {
         window.visible = false
         closingFromHost = false
         // The view is a mode of the panel, not a property of this summon: the
-        // next open comes back to whichever of browser, lyrics, karaoke or
-        // album was showing when it was put away.
+        // next open comes back to whichever of browser, karaoke or album was
+        // showing when it was put away.
     }
 
-    // Alt+L, Alt+K and Alt+A. Each key selects its own view from any other, and
+    // Alt+K and Alt+A. Each key selects its own view from the other, and
     // pressing the key of the view already showing returns to the browser, so
-    // the three modes are siblings rather than layers. The modal cards close on
+    // the two modes are siblings rather than layers. The modal cards close on
     // the way in -- they cannot stay in front of a full-window surface -- and
     // album view snaps the selection to the playing record so its track list
     // has something to show.
@@ -1072,7 +1035,6 @@ Item {
         root.helpOpen = false
         root.albumView = next === "album"
         root.karaokeView = next === "karaoke"
-        root.lyricsView = next === "lyrics" || next === "karaoke"
         if (root.albumView) root.syncAlbumView()
     }
 
@@ -1303,28 +1265,6 @@ Item {
         folderOpener.running = true
     }
 
-    // The lyrics companion plays and reveals files from the album it shows --
-    // the playing record -- rather than from the browser's selection, which may
-    // be somewhere else in the library.
-    function playPlayingAlbumTrack(index) {
-        var loc = root.playingLocation
-        if (!loc || !root.mpd) return
-        if (index < 0 || index >= root.playingAlbumTracks.length) return
-        root.mpd.playArtistAndBelow(loc.artist, loc.album, index)
-    }
-
-    function openPlayingAlbumFolder(index) {
-        var track = index >= 0 && index < root.playingAlbumTracks.length
-            ? root.playingAlbumTracks[index] : null
-        if (!track || !root.mpd) return
-        var music = String(root.mpd.musicDir || "")
-        if (music === "") return
-        var dir = root.mpd.albumDirOf(track.file)
-        folderOpener.command = [root.folderScript, music + "/" + dir,
-            music + "/" + track.file]
-        folderOpener.running = true
-    }
-
     function clearLyrics() {
         root.lyricsText = ""
         root.lyricsLines = []
@@ -1372,30 +1312,21 @@ Item {
         karaokeFollowTimer.stop()
     }
 
-    // The lyrics view's own presentation, read straight from prefs so a change
-    // in the settings card lands without reopening the view.
-    //
-    // Each surface marks its line on its own setting: karaokeFollow for the view
-    // read from across the room, lyricsFollow for the reading view and the words
-    // that share album view. Both default to "follow", and neither forces the
-    // words to the centre: alignment stays per-surface so karaoke can be lined up
-    // without moving the reading view. Those words share lyricsAlign across the
-    // reading view and album view; the album's titles use trackAlign instead.
-    readonly property bool lyricsMarking: root.karaokeView
-        ? prefs.karaokeFollow !== "off" : prefs.lyricsFollow !== "off"
-    readonly property bool lyricsFollowing: root.karaokeView
-        ? prefs.karaokeFollow === "follow" : prefs.lyricsFollow === "follow"
-    readonly property int lyricsTextAlign: root.karaokeView
-        ? (prefs.karaokeAlign === "left" ? Text.AlignLeft : Text.AlignHCenter)
-        : (prefs.lyricsAlign === "center" ? Text.AlignHCenter : Text.AlignLeft)
+    // How the words read, live from prefs so a change in the card lands without
+    // reopening a surface. Karaoke and the words beside album view's titles
+    // share one choice now: karaokeFollow marks and follows them, karaokeAlign
+    // lines them up, and the titles themselves keep trackAlign.
+    readonly property bool lyricsMarking: prefs.karaokeFollow !== "off"
+    readonly property bool lyricsFollowing: prefs.karaokeFollow === "follow"
+    readonly property int lyricsTextAlign: prefs.karaokeAlign === "left"
+        ? Text.AlignLeft : Text.AlignHCenter
     readonly property real lyricsDimOpacity: prefs.lyricsDim === "subtle" ? 0.85
         : (prefs.lyricsDim === "strong" ? 0.5 : 0.7)
 
-    // The header above the lyrics. Both surfaces read the same metadata but
-    // decide for themselves which pieces to show, one switch per piece. Karaoke
-    // alone can add the track's own length; the reading view has no such row.
-    // The header sits outside the Flickable in both, so the details stay put while
-    // the words scroll.
+    // The header above the words. Both surfaces read the same metadata and the
+    // same switches, one per piece; the track's own length is opt-in. The header
+    // sits outside the Flickable in both, so the details stay put while the
+    // words scroll.
     readonly property string lyricsTrackTitle: (mpd && mpd.current && (mpd.current.Title || mpd.current.file))
         ? (mpd.current.Title || mpd.current.file) : ""
     readonly property string lyricsTrackArtist: (mpd && mpd.current && (mpd.current.Artist || mpd.current.AlbumArtist))
@@ -1407,21 +1338,16 @@ Item {
     // scanned still gets a length; zero means there is nothing to write.
     readonly property string lyricsTrackDuration: root.duration > 0
         ? root.formatTime(root.duration) : ""
-    readonly property bool lyricsHeaderTitleVisible: root.karaokeView
-        ? prefs.karaokeInfoTitle : prefs.lyricsInfoTitle
-    readonly property bool lyricsHeaderArtistVisible: (root.karaokeView
-        ? prefs.karaokeInfoArtist : prefs.lyricsInfoArtist)
+    readonly property bool lyricsHeaderTitleVisible: prefs.karaokeInfoTitle
+    readonly property bool lyricsHeaderArtistVisible: prefs.karaokeInfoArtist
         && root.lyricsTrackArtist !== ""
-    readonly property bool lyricsHeaderAlbumVisible: (root.karaokeView
-        ? prefs.karaokeInfoAlbum : prefs.lyricsInfoAlbum)
+    readonly property bool lyricsHeaderAlbumVisible: prefs.karaokeInfoAlbum
         && root.lyricsTrackAlbum !== ""
-    readonly property bool lyricsHeaderDurationVisible: root.karaokeView
-        && prefs.karaokeInfoDuration && root.lyricsTrackDuration !== ""
-    // The reading view's header keeps its theme-derived size. Karaoke's header
-    // now borrows album view's detail look instead: the same style, the same
-    // pixel size, the same muted rows and the same short gap above the words.
-    readonly property real lyricsHeaderScale: 1
+    readonly property bool lyricsHeaderDurationVisible: prefs.karaokeInfoDuration
+        && root.lyricsTrackDuration !== ""
 
+    // Both headers borrow album view's detail look: the same style, the same
+    // pixel size, the same muted rows and the same short gap above the words.
     readonly property var lyricsDetailStyle: prefs.albumDetailStyle
     readonly property bool lyricsDetailLabel: root.lyricsDetailStyle === "label"
         || root.lyricsDetailStyle === "heading"
@@ -1443,24 +1369,15 @@ Item {
         Palette.contrastRatio(Palette.toRgb(theme.accent), Palette.toRgb(theme.background)) >= 4.5
             ? theme.accent : theme.foreground
 
-    // The reading column's width inside the flickable. "wide" and "narrow" cap
-    // the measure and the column is centred, so a long line does not run the
-    // full width of a large window. Karaoke uses the whole width; its margins
-    // are what keep the line off the window edges.
-    //
-    // This reads the layout's width rather than the flickable's: the flickable's
-    // width is what this property feeds (through the column and the header
-    // rows), so asking the flickable would close a loop that leaves the text at
-    // its old full width when the side cover appears.
-    readonly property real lyricsColumnWidth: LayoutMath.lyricsColumnWidth(
-        lyricsLayout.width, root.karaokeView, prefs.lyricsWidth)
-    // Whether the cover shares the reading view with the lyrics, and whether it
-    // does so beside them (the browser's artwork pane) or in karaoke's own
-    // placement. Only the lyrics view is affected; the browser keeps whatever
-    // arrangement it had. The two placements have separate settings: the side
-    // pane follows Cover beside lyrics, karaoke its own choice.
-    readonly property bool lyricsSideCoverVisible: !(root.lyricsView
-        && (prefs.lyricsCover === "hide" || root.karaokeView))
+    // The words take the layout's width and are centred in the flickable. Read
+    // the layout rather than the flickable: the flickable's width is fed by this
+    // property, so asking it would close a binding loop the first time a cover
+    // changed the room.
+    readonly property real lyricsColumnWidth: lyricsLayout.width
+    // Karaoke draws its own cover beside or behind the words; album view uses
+    // the shared artwork pane. Karaoke is the only surface that opts out of the
+    // side pane.
+    readonly property bool lyricsSideCoverVisible: !root.karaokeView
     readonly property bool karaokeCoverSide: root.karaokeView
         && prefs.karaokeCover === "side"
     readonly property bool karaokeCoverBackground: root.karaokeView
@@ -1471,12 +1388,11 @@ Item {
 
     // ---- shared tracks + lyrics surface ----
     //
-    // Album view can keep the playing lyrics beside its titles, and the reading
-    // view can keep the playing album beside the words. Both are the same
-    // three-column surface: a compact track column, the words, and the cover
-    // pane when it is showing. One width helper decides whether that surface
-    // fits; when it does not, album view keeps the tracks and the reading view
-    // keeps the words, so neither column is squeezed to something unreadable.
+    // Album view can keep the playing lyrics beside its titles: the same three
+    // columns as the record alone -- the titles, the words, and the cover pane.
+    // One width helper decides whether that surface fits; when it does not, the
+    // titles keep the whole surface rather than squeezing the words into a
+    // sliver.
     readonly property int companionMinLyrics: Math.round(240 * prefs.uiScale)
     readonly property int companionContentWidth: Math.max(0, window.width
         - (root.lyricsSideCoverVisible ? root.coverPaneWidth : 0))
@@ -1485,35 +1401,30 @@ Item {
         minLyricsWidth: root.companionMinLyrics,
         uiScale: prefs.uiScale
     })
-    // Karaoke is a lyricsView but not a reading view: its own surface is the
-    // words alone, so the tracks stay out of it even with the setting on.
-    readonly property bool lyricsTracksShown: root.lyricsView && !root.karaokeView
-        && prefs.lyricsTracks && root.companionTrackWidth > 0
     readonly property bool albumLyricsShown: root.albumView && prefs.albumLyrics
         && root.companionTrackWidth > 0
-    readonly property bool companionTracksShown: root.lyricsTracksShown
-        || root.albumLyricsShown
-    // The lyrics are on screen in their own view or beside album view's titles.
-    // Loading, following and the playback tick read this rather than lyricsView,
-    // so the shared surface behaves like the reading view without becoming one.
-    readonly property bool lyricsSurfaceActive: root.lyricsView || root.albumLyricsShown
+    readonly property bool companionTracksShown: root.albumLyricsShown
+    // The words are on screen in karaoke or beside album view's titles. Loading,
+    // following and the playback tick read this so either word surface gets the
+    // same lyrics without a separate full-window reading surface.
+    readonly property bool lyricsSurfaceActive: root.karaokeView || root.albumLyricsShown
     readonly property int lyricsLeftInset: root.companionTracksShown
         ? root.companionTrackWidth : 0
-    // Lyric type. Karaoke has its own offset, so enlarging the words there does
-    // not also enlarge the reading view; the 1.9 multiplier is what makes karaoke
-    // read from across the room, and it applies on top of whichever size is in
-    // charge.
-    readonly property int lyricsFontPx: Math.round((root.themeFont.body
-        + (root.karaokeView ? prefs.karaokeFont : prefs.lyricsFont))
-        * (root.karaokeView ? 1.9 : 1) * prefs.uiScale)
+    // One offset drives both surfaces. Karaoke multiplies it for a room read
+    // from across the way; the words beside album view's titles keep the offset
+    // at its plain theme size. Both have a 6px floor so a deep negative step
+    // shrinks the text without making it vanish.
+    readonly property int lyricsFontPx: Math.max(6, Math.round(
+        (root.themeFont.body + prefs.karaokeFont)
+        * (root.karaokeView ? 1.9 : 1) * prefs.uiScale))
 
     // A manual scroll suspends following on the surface being read. With "Never"
     // it stays suspended until the track changes or that view is reopened;
     // otherwise the timer brings the view back after the configured wait.
     function pauseLyricsFollow() {
         // Only following has an automatic scroll to suppress. Each surface's
-        // wait owns its own timer, so switching views cannot cut the other one's
-        // pause short or restart the wrong countdown.
+        // wait owns its own timer, so a pause on one cannot reset the other's
+        // countdown.
         if (!root.lyricsFollowing) return
         if (root.karaokeView) {
             root.karaokeFollowPaused = true
@@ -2031,8 +1942,8 @@ Item {
     // first current-line update does it.
     onKaraokeViewChanged: {
         if (!root.karaokeView) return
-        // Reopening karaoke clears only its own pause; the reading view's manual
-        // position is still there when the reader switches back.
+        // Reopening karaoke clears only its own pause; the words beside album
+        // view's titles keep whatever manual position the reader left them at.
         root.karaokeFollowPaused = false
         root.scrollToCurrentLyric()
     }
@@ -2149,7 +2060,7 @@ Item {
                 PaneRow {
                     id: paneRow
 
-                    visible: !root.lyricsView && !root.albumView
+                    visible: !root.karaokeView && !root.albumView
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
@@ -2193,86 +2104,64 @@ Item {
                     onFolderRequested: function (pane, index) { root.openFolder(pane, index) }
                 }
 
-                // The reading view borrows the same column, compact and
-                // pinned to the playing album, when Tracks beside lyrics is
-                // on; in that case it is a companion list rather than the
-                // surface. Album view keeps its own scale and centring even
-                // when the lyrics join it, so turning the lyrics on does not
-                // restyle the record.
+                // The record's own column. With lyrics sharing the surface it
+                // narrows, but keeps the scale and centring it always has, so
+                // turning the words on does not restyle the titles.
                 AlbumView {
                     id: albumTrackView
-                    visible: root.albumView || root.lyricsTracksShown
+                    visible: root.albumView
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: root.companionTracksShown
                         ? root.companionTrackWidth
                         : Math.max(0, parent.width - root.coverPaneWidth)
-                    compact: root.lyricsTracksShown
                     align: prefs.trackAlign
                     theme: theme
                     prefs: prefs
-                    model: root.albumView ? root.trackList : root.playingAlbumTracks
-                    currentIndex: root.albumView
-                        ? root.trackIndex : root.playingAlbumTrackIndex
-                    albumTitle: root.albumView
-                        ? root.albumViewTitle : root.playingAlbumTitle
-                    albumArtist: root.albumView
-                        ? root.albumViewArtistName : root.playingArtistName
-                    albumYear: root.albumView
-                        ? root.albumViewYear : root.playingAlbumYear
-                    albumDuration: root.albumView
-                        ? root.albumViewDuration : root.playingAlbumDuration
+                    model: root.trackList
+                    currentIndex: root.trackIndex
+                    albumTitle: root.albumViewTitle
+                    albumArtist: root.albumViewArtistName
+                    albumYear: root.albumViewYear
+                    albumDuration: root.albumViewDuration
                     showAlbumTitle: prefs.albumInfoTitle
                     showArtist: prefs.albumInfoArtist
                     showYear: prefs.albumInfoYear
                     showDuration: prefs.albumInfoDuration
                     infoStyle: prefs.albumDetailStyle
                     infoSize: prefs.albumInfoSize
-                    emptyText: root.albumView ? root.albumViewEmptyText
-                        : (root.mpd && root.mpd.current && root.mpd.current.file
-                            ? "No tracks in this album" : "Nothing playing")
+                    emptyText: root.albumViewEmptyText
                     isCurrent: function (item) {
                         return root.mpd && root.mpd.current && item.file === root.mpd.current.file
                     }
                     titleFor: function (item) { return item.title || "Untitled" }
                     playingColor: root.lyricsHighlightColor
-                    // A click in album view is a play, not just a selection:
-                    // this is a now-playing surface, so the first click should
-                    // start the track rather than leave it waiting for Enter. The
-                    // lyrics companion plays from the album it is showing, which
-                    // may not be the browser's selection.
+                    // A click is a play, not just a selection: this is a
+                    // now-playing surface, so the first click starts the track
+                    // rather than leaving it waiting for Enter.
                     onActivated: function (index) {
-                        if (root.lyricsTracksShown) {
-                            root.playPlayingAlbumTrack(index)
-                        } else {
-                            root.selectTrack(index)
-                            root.activate()
-                        }
+                        root.selectTrack(index)
+                        root.activate()
                     }
-                    onFolderRequested: function (index) {
-                        if (root.lyricsTracksShown) root.openPlayingAlbumFolder(index)
-                        else root.openFolder("tracks", index)
-                    }
+                    onFolderRequested: function (index) { root.openFolder("tracks", index) }
                 }
 
                 Item {
-                    id: lyricsViewArea
-                    // The reading view, or the lyrics sharing album view's
-                    // surface. Karaoke is a lyricsView, so it comes through here
-                    // too, with its own cover placement.
+                    id: lyricsArea
+                    // Karaoke, or the lyrics sharing album view's surface. Both
+                    // read the same text; only the cover placement differs.
                     visible: root.lyricsSurfaceActive
                     anchors.left: parent.left
                     anchors.leftMargin: root.lyricsLeftInset
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
-                    // With the cover hidden for this view the lyrics take the
-                    // full width; otherwise they stop where the artwork pane
-                    // begins, as the browser does. Karaoke never uses the
-                    // browser's side pane: its own cover sits beside the text,
-                    // behind it, or nowhere, and the column below reserves the
-                    // room that placement needs. When the track column shares the
-                    // surface, its width is given back here before the cover's.
+                    // Karaoke never uses the browser's side pane: its own cover
+                    // sits beside the text, behind it, or nowhere, and the column
+                    // below reserves the room that placement needs. Album view
+                    // does use the artwork pane, so the words stop where it
+                    // begins. When the titles share the surface, their width is
+                    // given back here before the cover's.
                     width: Math.max(0, parent.width - root.lyricsLeftInset
                         - (root.lyricsSideCoverVisible ? root.coverPaneWidth : 0))
 
@@ -2303,23 +2192,20 @@ Item {
                             + root.karaokeTextRightInset
                         spacing: Math.round(12 * prefs.uiScale)
 
-                        // The header and the words are one block now, the way
-                        // album details and titles are. In karaoke the pair is
-                        // centred in the pane, so the details sit directly above
-                        // the first line instead of being pinned high; a set too
-                        // long to fit puts the header at the top and scrolls the
-                        // words beneath it. Karaoke's rows borrow album view's
-                        // detail style and size; the reading view keeps its own
-                        // theme-sized header and top edge.
+                        // The header and the words are one block, the way album
+                        // details and titles are. In karaoke the pair is centred
+                        // in the pane, so the details sit directly above the first
+                        // line instead of being pinned high; a set too long to fit
+                        // puts the header at the top and scrolls the words beneath
+                        // it. Beside album view's titles the block starts at the
+                        // top of its column. Both borrow the record's detail style
+                        // and size.
                         Item {
                             id: lyricsStage
                             Layout.fillWidth: true
                             Layout.fillHeight: true
 
-                            // The reading view keeps its looser header rhythm;
-                            // karaoke matches album view's short detail gap.
-                            readonly property int headerGap: Math.round(
-                                (root.karaokeView ? 6 : 12) * prefs.uiScale)
+                            readonly property int headerGap: Math.round(6 * prefs.uiScale)
                             readonly property int blockHeight: lyricsHeader.height
                                 + headerGap + lyricsColumn.implicitHeight
                             readonly property int blockTop: root.karaokeView
@@ -2332,10 +2218,8 @@ Item {
                                 y: lyricsStage.blockTop
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: root.lyricsColumnWidth
-                                spacing: root.karaokeView
-                                    ? Math.round(
-                                        (root.lyricsDetailHeading ? 4 : 2) * prefs.uiScale)
-                                    : Math.round(12 * prefs.uiScale)
+                                spacing: Math.round(
+                                    (root.lyricsDetailHeading ? 4 : 2) * prefs.uiScale)
 
                                 Text {
                                     objectName: "lyricsDetailTitle"
@@ -2344,20 +2228,14 @@ Item {
                                     text: root.lyricsTrackTitle !== "" ? root.lyricsTrackTitle : "Lyrics"
                                     textFormat: Text.PlainText
                                     horizontalAlignment: root.lyricsTextAlign
-                                    color: root.karaokeView ? theme.muted : theme.foreground
+                                    color: theme.muted
                                     font.family: root.themeFont.family
                                     font.features: { "zero": 1 }
-                                    font.pixelSize: root.karaokeView
-                                        ? root.lyricsDetailTitleFont
-                                        : Math.round((root.themeFont.title + prefs.fontTitle)
-                                            * root.lyricsHeaderScale * prefs.uiScale)
-                                    font.weight: root.karaokeView
-                                        ? (root.lyricsDetailHeading ? Font.DemiBold
-                                            : root.lyricsDetailLabel ? Font.Medium : Font.Normal)
-                                        : Font.DemiBold
-                                    font.letterSpacing: root.karaokeView
-                                        ? (root.lyricsDetailHeading ? 0.2
-                                            : root.lyricsDetailLabel ? 0.4 : 0.6) : 0
+                                    font.pixelSize: root.lyricsDetailTitleFont
+                                    font.weight: root.lyricsDetailHeading ? Font.DemiBold
+                                        : root.lyricsDetailLabel ? Font.Medium : Font.Normal
+                                    font.letterSpacing: root.lyricsDetailHeading ? 0.2
+                                        : root.lyricsDetailLabel ? 0.4 : 0.6
                                     elide: Text.ElideRight
                                 }
 
@@ -2369,28 +2247,18 @@ Item {
                                     textFormat: Text.PlainText
                                     horizontalAlignment: root.lyricsTextAlign
                                     color: theme.muted
-                                    opacity: root.karaokeView
-                                        ? (root.lyricsDetailHeading ? 0.9
-                                            : root.lyricsDetailLabel ? 0.85 : 0.75) : 1
+                                    opacity: root.lyricsDetailHeading ? 0.9
+                                        : root.lyricsDetailLabel ? 0.85 : 0.75
                                     font.family: root.themeFont.family
                                     font.features: { "zero": 1 }
-                                    font.pixelSize: root.karaokeView
-                                        ? root.lyricsDetailRowFont
-                                        : Math.round((root.themeFont.body + prefs.fontBody)
-                                            * root.lyricsHeaderScale * prefs.uiScale)
-                                    font.weight: root.karaokeView
-                                        ? (root.lyricsDetailHeading || root.lyricsDetailLabel
-                                            ? Font.Medium : Font.Normal)
-                                        : Font.Normal
-                                    font.letterSpacing: root.karaokeView
-                                        ? (root.lyricsDetailHeading ? 0.2
-                                            : root.lyricsDetailLabel ? 0.4 : 0.6) : 0
+                                    font.pixelSize: root.lyricsDetailRowFont
+                                    font.weight: root.lyricsDetailHeading
+                                        || root.lyricsDetailLabel ? Font.Medium : Font.Normal
+                                    font.letterSpacing: root.lyricsDetailHeading ? 0.2
+                                        : root.lyricsDetailLabel ? 0.4 : 0.6
                                     elide: Text.ElideRight
                                 }
 
-                                // The album row follows each view's own switch,
-                                // so it can join either header without changing
-                                // the other.
                                 Text {
                                     objectName: "lyricsDetailAlbum"
                                     width: parent.width
@@ -2399,28 +2267,21 @@ Item {
                                     textFormat: Text.PlainText
                                     horizontalAlignment: root.lyricsTextAlign
                                     color: theme.muted
-                                    opacity: root.karaokeView
-                                        ? (root.lyricsDetailHeading ? 0.9
-                                            : root.lyricsDetailLabel ? 0.85 : 0.75) : 1
+                                    opacity: root.lyricsDetailHeading ? 0.9
+                                        : root.lyricsDetailLabel ? 0.85 : 0.75
                                     font.family: root.themeFont.family
                                     font.features: { "zero": 1 }
-                                    font.pixelSize: root.karaokeView
-                                        ? root.lyricsDetailRowFont
-                                        : Math.round((root.themeFont.bodySmall + prefs.fontBodySmall)
-                                            * root.lyricsHeaderScale * prefs.uiScale)
-                                    font.weight: root.karaokeView
-                                        ? (root.lyricsDetailHeading || root.lyricsDetailLabel
-                                            ? Font.Medium : Font.Normal)
-                                        : Font.Normal
-                                    font.letterSpacing: root.karaokeView
-                                        ? (root.lyricsDetailHeading ? 0.2
-                                            : root.lyricsDetailLabel ? 0.4 : 0.6) : 0
+                                    font.pixelSize: root.lyricsDetailRowFont
+                                    font.weight: root.lyricsDetailHeading
+                                        || root.lyricsDetailLabel ? Font.Medium : Font.Normal
+                                    font.letterSpacing: root.lyricsDetailHeading ? 0.2
+                                        : root.lyricsDetailLabel ? 0.4 : 0.6
                                     elide: Text.ElideRight
                                 }
 
-                                // Karaoke alone can put the track's own length
-                                // beneath the release details. It is another
-                                // detail row, not part of the strip's clock.
+                                // The track's own length follows its switch on
+                                // either surface. It is another detail row, not
+                                // part of the strip's clock.
                                 Text {
                                     objectName: "lyricsDetailDuration"
                                     width: parent.width
@@ -2478,9 +2339,8 @@ Item {
                                 ColumnLayout {
                                     id: lyricsColumn
                                     objectName: "lyricsColumn"
-                                    // The measure, capped by the text-width setting
-                                    // and centred, so a narrow column reads as a
-                                    // column rather than as text pinned to one side.
+                                    // The column fills the room the layout gives
+                                    // it and stays centred in the flickable.
                                     width: root.lyricsColumnWidth
                                     x: (lyricsFlick.width - width) / 2
                                     // The surrounding block is centred as a whole,
@@ -2554,11 +2414,11 @@ Item {
                     }
                 }
 
-                // The boundary between the compact track column and the words.
-                // Album view has no rule beside its titles when they are the
-                // whole surface, but here two columns of different material
-                // share the width, so the same pane divider the browser uses
-                // marks where the titles end.
+                // The boundary between the track column and the words. Album
+                // view has no rule beside its titles when they are the whole
+                // surface, but here two columns of different material share the
+                // width, so the same pane divider the browser uses marks where
+                // the titles end.
                 PaneDivider {
                     x: root.companionTrackWidth - width
                     anchors.top: parent.top
@@ -2862,9 +2722,9 @@ Item {
             // looking at it -- an ffmpeg extraction or a store fetch per untagged
             // album, and the colour pass on each cover.
             active: window.visible
-            // The lyrics view may take the whole width; then the side pane and
-            // this cover's pane placement are hidden, but karaoke still shows it
-            // in its own placement.
+            // Karaoke takes the whole width, so the browser's side pane and this
+            // cover's pane placement are hidden there; karaoke shows the art in
+            // its own placement instead.
             visible: root.lyricsCoverVisible
             // The cover belongs to the album that is playing, so hiding the panel
             // keeps it rather than re-finding it: re-probing on the next summon
@@ -3199,19 +3059,18 @@ Item {
                 // The Alt screen keys, handled before the modal branches so they
                 // work from inside the settings card or the key reference as well
                 // as from the browser: Alt+S toggles the card, Alt+T opens the tag
-                // editor, Alt+L toggles lyrics view in the panes area, Alt+K
-                // toggles karaoke over it, and Alt+P hides or shows the now-playing
-                // bar. Alt+C and Alt+O, and the size keys, act on the view that
-                // is showing: the cover's placement, the karaoke background's
-                // opacity, and the text or artwork size.
+                // editor, Alt+K toggles karaoke, Alt+A toggles album view, and
+                // Alt+P hides or shows the now-playing bar. Alt+C and Alt+O, and
+                // the size keys, act on the view that is showing: the cover's
+                // placement, the karaoke background's opacity, and the text or
+                // artwork size.
                 // The tag editor is the exception -- it disables this catcher and
                 // reads its own keys. Plain ? opens the reference, and is left to
                 // the branches below so it can also close a screen.
                 var sizeUp = event.key === Qt.Key_Equal || event.key === Qt.Key_Plus
                 var sizeDown = event.key === Qt.Key_Minus || event.key === Qt.Key_Underscore
                 if (alt && (event.key === Qt.Key_S || event.key === Qt.Key_T
-                            || event.key === Qt.Key_L || event.key === Qt.Key_K
-                            || event.key === Qt.Key_A
+                            || event.key === Qt.Key_K || event.key === Qt.Key_A
                             || event.key === Qt.Key_C || event.key === Qt.Key_O
                             || event.key === Qt.Key_P || sizeUp || sizeDown)) {
                     if (event.key === Qt.Key_S) {
@@ -3220,8 +3079,6 @@ Item {
                         root.settingsOpen = false
                         root.helpOpen = false
                         root.openTagEditor()
-                    } else if (event.key === Qt.Key_L) {
-                        root.toggleView("lyrics")
                     } else if (event.key === Qt.Key_K) {
                         root.toggleView("karaoke")
                     } else if (event.key === Qt.Key_A) {
@@ -3410,23 +3267,18 @@ Item {
                     return
                 }
 
-                // The lyrics view covers the panes, so it owns the keyboard
-                // while it is up. Without this branch j/k and the arrows moved
-                // the hidden selection, and Enter could start a different track
-                // while the reader was looking at the lyrics.
-                if (root.lyricsView) {
+                // Karaoke covers the panes, so it owns the keyboard while it is
+                // up. Without this branch j/k and the arrows moved the hidden
+                // selection, and Enter could start a different track while the
+                // reader was looking at the words.
+                if (root.karaokeView) {
                     var page = Math.max(1, Math.round(lyricsFlick.height * 0.9))
                     switch (event.key) {
                     case Qt.Key_Escape:
                     case Qt.Key_Q:
                         // Karaoke is a detour: Esc leaves it for the browser
                         // rather than for whatever was underneath it.
-                        if (root.karaokeView) {
-                            root.karaokeView = false
-                            root.lyricsView = false
-                        } else {
-                            root.lyricsView = false
-                        }
+                        root.karaokeView = false
                         break
                     case Qt.Key_Down:
                     case Qt.Key_J:
@@ -3471,7 +3323,7 @@ Item {
 
                 // Album view is a single-pane browsing surface, so the normal
                 // browser keys below still drive it. Esc is the one key it claims
-                // for leaving the view, the way Esc leaves the lyrics view.
+                // for leaving the view, the way Esc leaves karaoke.
                 if (root.albumView && event.key === Qt.Key_Escape) {
                     root.albumView = false
                     event.accepted = true
@@ -3694,17 +3546,13 @@ Item {
     }
 
     // Alt+C: the cover of whatever is on screen. The browser's cover pane has
-    // three placements, the lyrics view only keeps or drops its side pane, and
-    // karaoke chooses beside/background/hidden. One key, three vocabularies,
-    // because each view has its own sensible next state.
+    // three placements and karaoke chooses beside/background/hidden. One key,
+    // two vocabularies, because each view has its own sensible next state.
     function cycleCover() {
         if (root.karaokeView) {
             // The three placements are obvious on screen; a readout only drew
             // attention to the cover while it was changing size.
             root.cycleSetting("karaokeCover", 1)
-        } else if (root.lyricsView) {
-            var l = root.cycleSetting("lyricsCover", 1)
-            if (l) root.showTransportNotice("Cover beside lyrics: " + root.settingText(l))
         } else {
             // The row's options run off, on, auto; stepping back from auto
             // lands on on, so the key reads auto → on → off → auto rather than
@@ -3736,17 +3584,14 @@ Item {
         else root.cycleSetting("showNowPlayingBar", 1)
     }
 
-    // Alt+= / Alt+-: the text size of the view on screen -- karaoke's own offset
-    // there, the reading view's in lyrics, the titles' in album view, and the
-    // whole panel's scale in the browser. These step to an end and stop; wrapping
-    // from largest back to smallest read as the text suddenly collapsing.
+    // Alt+= / Alt+-: the text size of the view on screen -- the shared word
+    // offset in karaoke, the titles' in album view, and the whole panel's scale
+    // in the browser. These step to an end and stop; wrapping from largest back
+    // to smallest read as the text suddenly collapsing.
     function cycleTextSize(delta) {
         if (root.karaokeView) {
             var k = root.stepSettingClamped("karaokeFont", delta)
             if (k) root.showTransportNotice("Karaoke text: " + root.settingText(k))
-        } else if (root.lyricsView) {
-            var l = root.stepSettingClamped("lyricsFont", delta)
-            if (l) root.showTransportNotice("Lyrics text: " + root.settingText(l))
         } else if (root.albumView) {
             var a = root.stepSettingClamped("albumFont", delta)
             if (a) root.showTransportNotice("Album titles: " + root.settingText(a))
@@ -3757,8 +3602,8 @@ Item {
     }
 
     // Alt+Shift++ / Alt+Shift+-: the artwork's size, applied to whichever view
-    // is showing. The browser and reading view read coverScale; album view reads
-    // albumCoverScale and karaoke's square side cover karaokeCoverScale. A
+    // is showing. The browser reads coverScale; album view reads albumCoverScale
+    // and karaoke's square side cover karaokeCoverScale. A
     // karaoke background is sized by its own row instead, so the key moves what
     // is actually on screen. Like the font keys, these stop at the end of the
     // ladder rather than jumping back to the smallest size.
@@ -3802,8 +3647,8 @@ Item {
         }
     }
 
-    // Transport keys shared by the browser, the lyrics view and karaoke, so a
-    // track change or a volume nudge is the same chord wherever the reader is.
+    // Transport keys shared by the browser and both word surfaces, so a track
+    // change or a volume nudge is the same chord wherever the reader is.
     // They ride on Ctrl because the bare arrows move the caret and change pane,
     // and bare letters and digits belong to the typeahead. Returns true when the
     // key was one of them, so the caller can stop before its own switch.
@@ -4016,8 +3861,9 @@ Item {
     // How long a manual scroll suspends following before the view returns to
     // the line that is playing. "Never" (0) leaves the reader where they put
     // the text until the track changes or the view is reopened. Each surface has
-    // its own countdown: a pause on the reading view should not be cut short by
-    // scrolling karaoke, nor should its expiry yank karaoke back to the line.
+    // its own countdown: a pause on the words beside album view's titles should
+    // not be cut short by scrolling karaoke, nor should its expiry yank karaoke
+    // back to the line.
     Timer {
         id: lyricsFollowTimer
         interval: prefs.lyricsResume

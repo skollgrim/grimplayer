@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lyrics for one track, for the panel's Alt+L view.
+"""Lyrics for one track, for the player's karaoke and album-view surfaces.
 
 One subprocess answers the whole question, in the order a track's lyrics are
 actually likely to be found:

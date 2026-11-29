@@ -16,10 +16,6 @@ function check(name, fn) {
         console.log("FAIL " + name + "\n     " + String(err.message).replace(/\n/g, "\n     "))
     }
 }
-const near = (actual, expected, what) =>
-    assert.ok(Math.abs(actual - expected) < 1e-9,
-        (what || "value") + ": expected " + expected + ", got " + actual)
-
 check("centeredOffset: centres what fits, pins what does not", () => {
     assert.equal(Layout.centeredOffset(600, 400), 100)
     assert.equal(Layout.centeredOffset(599, 400), 100)
@@ -304,20 +300,6 @@ check("karaokeBackgroundCover: an unusable share never makes a negative box", ()
             "scale " + pct + " gave a negative box")
     }
     assert.equal(Layout.karaokeBackgroundCover(1000, 800, 0).width, 0)
-})
-
-// ---- lyric measure ----
-
-check("lyricsColumnWidth: karaoke ignores the text-width setting", () => {
-    assert.equal(Layout.lyricsColumnWidth(900, true, "narrow"), 900)
-    assert.equal(Layout.lyricsColumnWidth(900, true, "wide"), 900)
-})
-
-check("lyricsColumnWidth: the reading view narrows by its setting", () => {
-    near(Layout.lyricsColumnWidth(900, false, "wide"), 720)
-    near(Layout.lyricsColumnWidth(900, false, "narrow"), 585)
-    assert.equal(Layout.lyricsColumnWidth(900, false, "medium"), 900)
-    assert.equal(Layout.lyricsColumnWidth(900, false, undefined), 900)
 })
 
 // ---- tracks beside the lyrics ----

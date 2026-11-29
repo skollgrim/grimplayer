@@ -225,21 +225,11 @@ function readoutStackY(options) {
         - asNumber(o.gutter) - below - h)
 }
 
-// The measure of the lyric column. Karaoke always takes the full layout width;
-// the reading view narrows it by the text-width setting.
-function lyricsColumnWidth(layoutWidth, karaoke, setting) {
-    if (karaoke) return layoutWidth
-    if (setting === "wide") return layoutWidth * 0.8
-    if (setting === "narrow") return layoutWidth * 0.65
-    return layoutWidth
-}
-
-// The width of the track column when lyrics share the surface with it. The
+// The width of the track column when lyrics share album view's surface. The
 // column takes about a third of the room beside the cover, held inside a band
 // that keeps a title readable without leaving the words a sliver. Zero is the
 // signal that the two columns cannot fit: album view then keeps the tracks and
-// lyrics view keeps the words, so the companion steps aside rather than both
-// being squeezed.
+// drops the companion rather than squeezing both.
 function companionTrackWidth(options) {
     var o = options || {}
     var content = asNumber(o.contentWidth)
@@ -416,7 +406,6 @@ if (typeof module !== "undefined" && module.exports) {
         karaokeBackgroundCover: karaokeBackgroundCover,
         readoutX: readoutX,
         readoutStackY: readoutStackY,
-        lyricsColumnWidth: lyricsColumnWidth,
         companionTrackWidth: companionTrackWidth,
         coverBandVisible: coverBandVisible,
         seekEdgeInset: seekEdgeInset,

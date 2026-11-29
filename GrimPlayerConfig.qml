@@ -197,8 +197,9 @@ Item {
         property int albumTrackSpacing: 0
 
         // Where album view's titles sit. "center" is the surface's own look;
-        // "left" lines them up with the column margin. The words have their own
-        // alignment (see lyricsAlign) that follows them through every surface.
+        // "left" lines them up with the column margin. The words beside them have
+        // their own alignment under Karaoke view, so the two columns can be lined
+        // up independently.
         property string trackAlign: "center"
 
         // The playing track's lyrics beside the album's titles, sharing album
@@ -325,60 +326,29 @@ Item {
         // rows' values. Every default here reproduces the views as they looked
         // before these settings existed.
         //
-        // Marking the current line is the point, and each surface has its own
-        // choice: lyricsFollow governs the reading view and the words that share
-        // album view, karaokeFollow the surface read from across the room. Both
-        // use "follow" to scroll to the line, "highlight" to mark it in place and
-        // "off" to mark nothing. The two surfaces also keep separate size,
-        // alignment, track header and cover values -- karaoke's below, the
-        // reading view's later in the file.
-        property string lyricsAlign: "left"
-        // A lyrics-only offset from the theme, like the other font sizes. It
-        // starts at the body text's own +2 so the view opens exactly as it did.
-        property int lyricsFont: 2
-        // Which pieces of the track's identity are written above the reading
-        // view's words. Separate switches so any one can stand on its own.
-        property bool lyricsInfoTitle: true
-        property bool lyricsInfoArtist: true
-        property bool lyricsInfoAlbum: false
-        // The current line is highlighted by default; "follow" also scrolls the
-        // view to keep it centred, "highlight" leaves the text where it is, and
-        // "off" marks nothing -- the reading mode for plain lyrics or reading
-        // ahead. Highlighting is the main behaviour; following is the modifier.
-        property string lyricsFollow: "follow"
-        // Karaoke opens marking and following as it always has, but its own
-        // choice means turning the reading view's highlight off need not dim a
-        // view built around the moving line.
+        // Marking the current line is the point. karaokeFollow governs both
+        // word surfaces that remain: karaoke itself and the words that share
+        // album view. "follow" scrolls to the line, "highlight" marks it in
+        // place and "off" marks nothing.
         property string karaokeFollow: "follow"
-        // Gap between lyric lines, in logical pixels. Shared with karaoke.
+        // Gap between lyric lines, in logical pixels. Shared by karaoke and the
+        // words beside album view's titles.
         property int lyricsSpacing: 8
-        // How wide the reading column may get: "full", "wide" (80%) or "narrow"
-        // (65%). The column stays centred, so a narrow measure reads as a column
-        // rather than as text pushed against one side.
-        property string lyricsWidth: "full"
         // How far the non-current lines fade: "subtle", "medium" or "strong".
-        // Shared with karaoke.
+        // Shared by both surfaces.
         property string lyricsDim: "medium"
-        // Whether the cover stays beside the lyrics or gives them the full
-        // width. "hide" affects the lyrics view's side pane only; the browser
-        // and karaoke are untouched.
-        property string lyricsCover: "show"
-        // Show the playing album's tracks beside the lyrics. Off leaves the
-        // reading view as words and cover alone; on a panel too narrow for both
-        // columns the words keep the width and the tracks step aside.
-        property bool lyricsTracks: false
 
         // ---- karaoke view ----
         //
-        // Karaoke has its own size rather than borrowing the lyrics view's: it
-        // is read from across the room, so wanting the words larger there should
-        // not also enlarge the reading view. It starts at the lyrics default so
-        // the view opens exactly as it did before the setting existed.
+        // Karaoke's size is an offset from the theme body so it can grow for a
+        // room read from across the room or shrink below the theme when the
+        // words should stay quiet. Album view's companion words borrow this
+        // offset without the across-the-room boost. It starts at the old lyrics
+        // default so the view opens as it did before the setting existed.
         property int karaokeFont: 2
-        // Where karaoke's words sit. Centre is where the view opened; left lines
-        // them up with the margin beside the cover. Separate from lyricsAlign so
-        // a change to the reading view cannot move a view read from across the
-        // room.
+        // Where the words sit. Centre is where karaoke opened; left lines them
+        // up with the margin beside the cover. Album view's words use it too,
+        // independently of that view's own title alignment.
         property string karaokeAlign: "center"
         // Which details are written above karaoke's scrolling words. Each piece
         // has its own switch, so the artist can stand without the title, the
@@ -406,8 +376,8 @@ Item {
 
         // ---- shared lyric behaviour ----
         //
-        // These apply to the words wherever they are drawn: the reading view,
-        // karaoke, and album view when it shares the playing track's lyrics.
+        // These apply to the words wherever they are drawn: karaoke, and album
+        // view when it shares the playing track's lyrics.
         // How long a manual scroll suspends following before the view returns
         // to the playing line. Zero never resumes: the reader keeps the view
         // where they put it until the track changes or the view is reopened.
@@ -527,14 +497,12 @@ Item {
                     "uiScale", "settingsOpacity", "iconSize",
                     "fontTitle", "fontSubtitle", "fontBody", "fontBodySmall",
                     "fontCaption", "coverDecodeSize",
-                    "lyricsAlign", "lyricsFont", "lyricsInfoTitle", "lyricsInfoArtist",
-                    "lyricsInfoAlbum", "lyricsFollow",
                     "karaokeAlign", "karaokeFollow",
-                    "lyricsDim", "lyricsResume", "lyricsSpacing", "lyricsWidth",
-                    "lyricsCover", "karaokeFont", "karaokeInfoTitle", "karaokeInfoArtist",
+                    "lyricsDim", "lyricsResume", "lyricsSpacing",
+                    "karaokeFont", "karaokeInfoTitle", "karaokeInfoArtist",
                     "karaokeInfoAlbum", "karaokeInfoDuration", "karaokeCover",
                     "karaokeCoverOpacity", "karaokeBackgroundScale",
-                    "lyricsOffset", "lyricsClickSeek", "lyricsDownloads", "lyricsTracks"]
+                    "lyricsOffset", "lyricsClickSeek", "lyricsDownloads"]
         for (var i = 0; i < keys.length; i++) {
             var k = keys[i]
             if (store[k] !== undefined) out[k] = store[k]
@@ -616,9 +584,9 @@ Item {
             obj.findScale = obj.typeaheadScale
         // Alignment used to be one setting for the album's titles and the words
         // sharing the surface. It is now split: trackAlign for the titles, and
-        // the words follow lyricsAlign wherever they appear. A file with the old
-        // key keeps the title alignment it chose; the words take the reading
-        // view's alignment, which is the setting they now share.
+        // karaokeAlign for the words wherever they appear. A file with the old
+        // key keeps the title alignment it chose; the words keep the alignment
+        // they had under karaoke view, which is now the one setting they share.
         if (obj.trackAlign === undefined && obj.albumAlign !== undefined) {
             obj.trackAlign = obj.albumAlign
         }
@@ -680,10 +648,10 @@ Item {
                 ? (infoBase >= 4 ? "heading" : infoBase >= 1 ? "label" : "muted")
                 : "heading"
         }
-        // Karaoke used to share the lyrics view's size. A file written before
-        // the split has no karaokeFont, so seed it from the lyrics size: the
-        // karaoke text keeps the size it had, and the two only part company once
-        // one of them is changed. A file that has neither keeps the default.
+        // Karaoke used to share the old reading view's size. A file written
+        // before the split has no karaokeFont, so seed it from that size: the
+        // karaoke text keeps the size it had. A file that has neither keeps the
+        // default. The old key is never written back.
         if (obj.karaokeFont === undefined && obj.lyricsFont !== undefined) {
             obj.karaokeFont = obj.lyricsFont
         }
@@ -694,30 +662,36 @@ Item {
         if (typeof obj.karaokeCover === "boolean") {
             obj.karaokeCover = obj.karaokeCover ? "side" : "hide"
         }
-        // The track headers used to be one choice per view. Fold each stored
-        // choice into the switches that replace it: "off" shows nothing, "track"
-        // and "title" only the name, "both" the name and artist, and "all" the
-        // album as well. The reading view never offered an album line, so its
-        // new switch starts off. An explicit switch always wins over the choice.
+        // The header above the words used to have its own switches on each
+        // surface. The reading view is gone, so its switches seed karaoke's where
+        // no karaoke switch was stored. Those switches in turn outrank the older
+        // combined choices, which fold in only when no explicit switch survives:
+        // "off" shows nothing, "title"/"track" only the name, "both" the name and
+        // artist, and "all" the album as well. Every old key is a load-time input
+        // only; none of them is written back.
+        if (obj.karaokeInfoTitle === undefined && typeof obj.lyricsInfoTitle === "boolean")
+            obj.karaokeInfoTitle = obj.lyricsInfoTitle
+        if (obj.karaokeInfoArtist === undefined && typeof obj.lyricsInfoArtist === "boolean")
+            obj.karaokeInfoArtist = obj.lyricsInfoArtist
+        if (obj.karaokeInfoAlbum === undefined && typeof obj.lyricsInfoAlbum === "boolean")
+            obj.karaokeInfoAlbum = obj.lyricsInfoAlbum
+
         var oldKaraokeInfo = obj.karaokeInfo
+        var oldHeaderInfo = null
         if (oldKaraokeInfo === "off" || oldKaraokeInfo === "track"
                 || oldKaraokeInfo === "both" || oldKaraokeInfo === "all") {
-            if (obj.karaokeInfoTitle === undefined)
-                obj.karaokeInfoTitle = oldKaraokeInfo !== "off"
-            if (obj.karaokeInfoArtist === undefined)
-                obj.karaokeInfoArtist = oldKaraokeInfo === "both" || oldKaraokeInfo === "all"
-            if (obj.karaokeInfoAlbum === undefined)
-                obj.karaokeInfoAlbum = oldKaraokeInfo === "all"
+            oldHeaderInfo = oldKaraokeInfo
+        } else if (obj.lyricsInfo === "off" || obj.lyricsInfo === "title"
+                   || obj.lyricsInfo === "both") {
+            oldHeaderInfo = obj.lyricsInfo
         }
-        var oldLyricsInfo = obj.lyricsInfo
-        if (oldLyricsInfo === "off" || oldLyricsInfo === "title"
-                || oldLyricsInfo === "both") {
-            if (obj.lyricsInfoTitle === undefined)
-                obj.lyricsInfoTitle = oldLyricsInfo !== "off"
-            if (obj.lyricsInfoArtist === undefined)
-                obj.lyricsInfoArtist = oldLyricsInfo === "both"
-            if (obj.lyricsInfoAlbum === undefined)
-                obj.lyricsInfoAlbum = false
+        if (oldHeaderInfo !== null) {
+            if (obj.karaokeInfoTitle === undefined)
+                obj.karaokeInfoTitle = oldHeaderInfo !== "off"
+            if (obj.karaokeInfoArtist === undefined)
+                obj.karaokeInfoArtist = oldHeaderInfo === "both" || oldHeaderInfo === "all"
+            if (obj.karaokeInfoAlbum === undefined)
+                obj.karaokeInfoAlbum = oldHeaderInfo === "all"
         }
         // Album view and karaoke's side cover used to share one size. Seed both
         // view rows from the old key so an existing file keeps the size it had;
@@ -913,18 +887,9 @@ Item {
     readonly property int fontBody: store.fontBody
     readonly property int fontBodySmall: store.fontBodySmall
     readonly property int fontCaption: store.fontCaption
-    readonly property string lyricsAlign: store.lyricsAlign
-    readonly property int lyricsFont: store.lyricsFont
-    readonly property bool lyricsInfoTitle: store.lyricsInfoTitle
-    readonly property bool lyricsInfoArtist: store.lyricsInfoArtist
-    readonly property bool lyricsInfoAlbum: store.lyricsInfoAlbum
-    readonly property string lyricsFollow: store.lyricsFollow
     readonly property string lyricsDim: store.lyricsDim
     readonly property int lyricsResume: store.lyricsResume
     readonly property int lyricsSpacing: store.lyricsSpacing
-    readonly property string lyricsWidth: store.lyricsWidth
-    readonly property string lyricsCover: store.lyricsCover
-    readonly property bool lyricsTracks: store.lyricsTracks
     readonly property int karaokeFont: store.karaokeFont
     readonly property string karaokeAlign: store.karaokeAlign
     readonly property string karaokeFollow: store.karaokeFollow
@@ -1531,7 +1496,7 @@ Item {
             key: "albumLyrics",
             section: "album",
             label: "Lyrics beside tracks",
-            hint: "Share album view with the playing track's lyrics; the cover keeps its own pane. The words' size, alignment, track info and highlight come from Lyrics view, their spacing and sharing from Lyrics",
+            hint: "Share album view with the playing track's lyrics; the cover keeps its own pane. The words' size, alignment, track info and highlight come from Karaoke view, their spacing, dimming and resume from Lyrics",
             options: [true, false],
         },
         {
@@ -1569,10 +1534,9 @@ Item {
 
         // ---- Lyrics ----
         //
-        // Only the choices the words share wherever they appear: the reading
-        // view, album view's companion column and karaoke. How each surface marks
-        // its line, sizes it and sees the track above it is a view choice now and
-        // lives under Lyrics view or Karaoke view.
+        // Only the choices the words share wherever they appear: album view's
+        // companion column and karaoke. How the words are marked, sized and
+        // headed is one view choice now, under Karaoke view.
         {
             key: "lyricsSpacing",
             section: "lyrics",
@@ -1614,127 +1578,47 @@ Item {
             options: [true, false],
         },
 
-        // ---- Lyrics view ----
-        //
-        // The reading view's own surface. The lines written above the words come
-        // first, each with its own switch, so they read as one group rather than
-        // as details of the text settings below. Then come the words themselves --
-        // how they are marked, aligned and sized, how wide the column is -- and
-        // finally what shares the space. These follow the words into album view
-        // when lyrics sit beside the titles, but karaoke keeps its own highlight,
-        // alignment, size, header and cover under Karaoke view.
-        {
-            key: "lyricsInfoTitle",
-            section: "lyricsView",
-            label: "Title above lyrics",
-            hint: "Write the playing track's title on the line above the words",
-            options: [true, false],
-        },
-        {
-            key: "lyricsInfoArtist",
-            section: "lyricsView",
-            label: "Artist above lyrics",
-            hint: "Write the playing track's artist on the line above the words",
-            options: [true, false],
-        },
-        {
-            key: "lyricsInfoAlbum",
-            section: "lyricsView",
-            label: "Album above lyrics",
-            hint: "Write the playing track's album on the line above the words",
-            options: [true, false],
-        },
-        {
-            key: "lyricsFollow",
-            section: "lyricsView",
-            label: "Highlight",
-            hint: "Mark the current lyric line in the lyrics view and album view's companion words; highlight and follow also scrolls to it, highlight only leaves the text where it is, and off marks nothing",
-            options: ["follow", "highlight", "off"],
-            format: function (v) {
-                return v === "follow" ? "Highlight + follow"
-                    : v === "highlight" ? "Highlight only" : "Off"
-            }
-        },
-        {
-            key: "lyricsAlign",
-            section: "lyricsView",
-            label: "Alignment",
-            hint: "Align the words left or centre them, both in the lyrics view and when they share album view; karaoke has its own alignment",
-            options: ["left", "center"],
-        },
-        {
-            key: "lyricsFont",
-            section: "lyricsView",
-            label: "Text size",
-            hint: "Lyrics view size as an offset from the theme; karaoke has its own",
-            options: [0, 1, 2, 3, 4, 5, 6, 7, 8],
-            format: root.deltaText
-        },
-        {
-            key: "lyricsWidth",
-            section: "lyricsView",
-            label: "Text width",
-            hint: "How wide the lyrics view's reading column may get; a narrower column keeps long lines readable",
-            options: ["full", "wide", "narrow"],
-        },
-        {
-            key: "lyricsCover",
-            section: "lyricsView",
-            label: "Cover beside lyrics",
-            hint: "In the lyrics view, keep the artwork beside the lyrics or give the text the full width",
-            options: ["show", "hide"],
-        },
-        {
-            key: "lyricsTracks",
-            section: "lyricsView",
-            label: "Tracks beside lyrics",
-            hint: "Show the playing album's titles beside the words; a narrow panel gives the lyrics the width instead",
-            options: [true, false],
-        },
-
         // ---- Karaoke view ----
         //
-        // ---- Karaoke view ----
-        //
-        // Its own surface: larger text read from a distance, its own highlight
-        // and alignment, and a cover that can share the view, sit behind it or
-        // stay away. The lines written above the words come first, each with its
-        // own switch, so they read as one group rather than as details of the
-        // text settings below. These are separate choices from the reading
-        // view's, so they have a tab of their own.
+        // The words' own surface: text sized to be read from a distance, its own
+        // highlight and alignment, and a cover that can share the view, sit
+        // behind it or stay away. The same size, alignment, header and highlight
+        // dress the words that share album view. The lines written above the
+        // words come first, each with its own switch, so they read as one group
+        // rather than as details of the text settings below.
         {
             key: "karaokeInfoTitle",
             section: "karaoke",
             label: "Show track title",
-            hint: "Write the playing track's title on the line above the karaoke words",
+            hint: "Write the playing track's title above the karaoke words and above the lyrics sharing album view",
             options: [true, false],
         },
         {
             key: "karaokeInfoArtist",
             section: "karaoke",
             label: "Show artist",
-            hint: "Write the playing track's artist on the line above the karaoke words",
+            hint: "Write the playing track's artist above the karaoke words and above the lyrics sharing album view",
             options: [true, false],
         },
         {
             key: "karaokeInfoAlbum",
             section: "karaoke",
             label: "Show album",
-            hint: "Write the playing track's album name on the line above the karaoke words",
+            hint: "Write the playing track's album name above the karaoke words and above the lyrics sharing album view",
             options: [true, false],
         },
         {
             key: "karaokeInfoDuration",
             section: "karaoke",
             label: "Show track length",
-            hint: "Write the playing track's duration on the line above the karaoke words",
+            hint: "Write the playing track's duration above the karaoke words and above the lyrics sharing album view",
             options: [true, false],
         },
         {
             key: "karaokeFollow",
             section: "karaoke",
             label: "Highlight",
-            hint: "Mark the current karaoke line; highlight and follow also scrolls to it, highlight only leaves the text where it is, and off marks nothing",
+            hint: "Mark the current line in karaoke and beside album view's titles; highlight and follow also scrolls to it, highlight only leaves the text where it is, and off marks nothing",
             options: ["follow", "highlight", "off"],
             format: function (v) {
                 return v === "follow" ? "Highlight + follow"
@@ -1745,15 +1629,15 @@ Item {
             key: "karaokeFont",
             section: "karaoke",
             label: "Text size",
-            hint: "Karaoke size as an offset from the theme; independent of the lyrics view",
-            options: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+            hint: "Word size as an offset from the theme, shared by karaoke and album view's companion words; negative values shrink them, and 0 keeps the theme",
+            options: [-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8],
             format: root.deltaText
         },
         {
             key: "karaokeAlign",
             section: "karaoke",
             label: "Alignment",
-            hint: "Align karaoke's words left or centre them; the reading view's words keep their own alignment",
+            hint: "Align the words left or centre them, in karaoke and beside album view's titles; those titles keep their own alignment",
             options: ["left", "center"],
         },
         {
@@ -1974,9 +1858,9 @@ Item {
 
     // The sections the card draws, in tab order, each a name and the tag its
     // entries carry. A section is one topic -- the player-wide choices, the
-    // now-playing strip, the cover art, the lyric choices both surfaces share,
-    // the three-pane library browser, the album view, karaoke's own surface and
-    // the reading view's own -- rather than one kind of control, so a slider and a
+    // now-playing strip, the cover art, the lyric choices the two word surfaces
+    // share, the three-pane library browser, album view and the words' own
+    // karaoke surface -- rather than one kind of control, so a slider and a
     // switch sit together wherever their subject says they should.
     readonly property var sections: [
         { tag: "general", name: "General" },
@@ -1985,8 +1869,7 @@ Item {
         { tag: "lyrics", name: "Lyrics" },
         { tag: "library", name: "Library view" },
         { tag: "album", name: "Album view" },
-        { tag: "karaoke", name: "Karaoke view" },
-        { tag: "lyricsView", name: "Lyrics view" }
+        { tag: "karaoke", name: "Karaoke view" }
     ]
 
     // Each row carries its entry, that entry's index into the table, and whether

@@ -7,13 +7,9 @@ pragma ComponentBehavior: Bound
 // space beside the cover, the playing title is the one full-strength line, and
 // everything else is held back so the record reads at a glance.
 //
-// It is also the reading view's companion column when its lyrics keep the
-// album's titles beside them. In that mode it steps down a size, lines the
-// titles up on the left and gives up the wide caption measure, so it reads as a
-// companion list beside the words rather than as the main surface. In album
-// view the column keeps its own scale and vertical centring even when the
-// lyrics join it; the stored alignment decides whether the titles are centred
-// or drawn from the left margin.
+// When lyrics join the surface, the column narrows but keeps its own scale and
+// vertical centring; the stored alignment decides whether the titles are
+// centred or drawn from the left margin.
 //
 // It is a Flickable rather than a ListView because an album is short -- a few
 // dozen rows at most -- and the positioner makes it easy to centre the whole
@@ -35,16 +31,10 @@ Item {
     property var model: []
     property int currentIndex: 0
 
-    // Smaller type and rows, left-aligned titles, and the full width of the
-    // column as the measure. Used for the reading view's companion column,
-    // where the lyrics are the subject and this list sits beside them.
-    property bool compact: false
-
-    // Where the titles and caption sit in album view. The reading view's
-    // companion is always left: there the words are the subject and this list
-    // is deliberately subdued, whatever the album's own alignment is.
+    // Where the titles and caption sit. The words beside them have their own
+    // alignment, so the two columns can be lined up independently.
     property string align: "center"
-    readonly property bool alignLeft: root.compact || root.align === "left"
+    readonly property bool alignLeft: root.align === "left"
     readonly property int textAlignment: root.alignLeft
         ? Text.AlignLeft : Text.AlignHCenter
 
@@ -67,8 +57,7 @@ Item {
     property bool showYear: true
     property bool showDuration: true
     // How the caption reads and how large it is. It follows the titles'
-    // alignment, sits just above them, and the compact companion is always left:
-    // there the words are the subject, so a floating caption would fight them.
+    // alignment and sits just above them.
     property string infoStyle: "heading"
     property int infoSize: 12
     readonly property bool infoLabel: root.infoStyle === "label" || root.infoStyle === "heading"
@@ -105,29 +94,22 @@ Item {
     // while the record plays, not from across the room. The offset follows the
     // same theme-plus-stored-delta rule as every other font in the panel, but it
     // is album view's own -- changing the browser's "Rows" no longer resizes
-    // these titles. The compact column steps down to body size and tightens its
-    // rows so it can sit beside a full reading column without crowding it.
-    readonly property int fontSize: root.compact
-        ? Math.round((root.themeFont.body
-            + (root.prefs ? root.prefs.fontBody : 0)) * 1.3 * uiScale)
-        : Math.round((root.themeFont.subtitle
-            + (root.prefs ? root.prefs.albumFont : 0)) * 1.9 * uiScale)
-    readonly property int rowHeight: Math.round(fontSize * (root.compact ? 1.7 : 2.0))
+    // these titles.
+    readonly property int fontSize: Math.round((root.themeFont.subtitle
+        + (root.prefs ? root.prefs.albumFont : 0)) * 1.9 * uiScale)
+    readonly property int rowHeight: Math.round(fontSize * 2.0)
     // The gap still scales with the title font; the stored spacing is extra
     // headroom on top, so zero is exactly the rhythm the view opened with.
-    readonly property int rowGap: Math.round(fontSize * (root.compact ? 0.35 : 0.45))
+    readonly property int rowGap: Math.round(fontSize * 0.45)
         + Math.round((root.prefs ? root.prefs.albumTrackSpacing : 0) * uiScale)
     readonly property int rowPitch: rowHeight + rowGap
-    readonly property int sideMargin: Math.round((root.compact ? 14 : 24) * uiScale)
+    readonly property int sideMargin: Math.round(24 * uiScale)
 
     // A single line of titles does not want to run the full width of a large
-    // window, so the text block is capped and centred inside the column. The
-    // compact column is the width it is given: its measure is the column itself,
-    // which is already narrow.
-    readonly property int textWidth: root.compact
-        ? Math.max(0, root.width - root.sideMargin * 2)
-        : Math.max(0, Math.min(
-            root.width - root.sideMargin * 2, Math.round(520 * root.uiScale)))
+    // window, so the text block is capped and centred inside the column. It
+    // narrows with the column when lyrics join, without changing its type.
+    readonly property int textWidth: Math.max(0, Math.min(
+        root.width - root.sideMargin * 2, Math.round(520 * root.uiScale)))
     // The block is centred by its anchor. Left alignment shifts it by however
     // far that centring put its edge from the column's margin, so a left-aligned
     // record starts at the same margin on a wide window as on a narrow one.
@@ -153,14 +135,11 @@ Item {
     // The caption and the titles are one block: the details sit immediately
     // above the first row, and the whole block is centred in the column. Pinning
     // the caption to the top and centring the list on its own left a misleading
-    // gap that changed with the length of the album. The compact companion keeps
-    // its top alignment, where the words beside it set the rhythm.
+    // gap that changed with the length of the album.
     readonly property int detailGap: Math.round(6 * root.uiScale)
     readonly property int blockHeight: (root.captionVisible
         ? caption.height + root.detailGap : 0) + column.implicitHeight
-    readonly property int blockTop: root.compact
-        ? Math.round(6 * root.uiScale)
-        : LayoutMath.centeredOffset(root.height, root.blockHeight)
+    readonly property int blockTop: LayoutMath.centeredOffset(root.height, root.blockHeight)
 
     // The playing row is the anchor; the caret is the row the user is about to
     // act on. Both are stronger than the rest, and the caret is the stronger of

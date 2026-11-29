@@ -133,9 +133,13 @@ TestCase {
         verify(card.forwardKey(up), "Up should leave the text editor")
         verify(up.accepted, "a forwarded key must not also reach the TextInput")
 
+        var altK = { key: Qt.Key_K, modifiers: Qt.AltModifier, text: "k", accepted: false }
+        verify(card.forwardKey(altK), "Alt+K should leave the text editor")
+        verify(altK.accepted, "an Alt chord must not insert its character")
+
         var altL = { key: Qt.Key_L, modifiers: Qt.AltModifier, text: "l", accepted: false }
-        verify(card.forwardKey(altL), "Alt+L should leave the text editor")
-        verify(altL.accepted, "an Alt chord must not insert its character")
+        verify(!card.forwardKey(altL), "a retired Alt chord should stay in the text editor")
+        verify(!altL.accepted, "a key the panel ignores must not be swallowed")
 
         var ctrlUp = { key: Qt.Key_Up, modifiers: Qt.ControlModifier, text: "", accepted: false }
         verify(card.forwardKey(ctrlUp), "Ctrl+Up should keep its transport meaning")
@@ -149,7 +153,7 @@ TestCase {
 
         compare(forwarded.length, 3)
         compare(forwarded[0], Qt.Key_Up)
-        compare(forwarded[1], Qt.Key_L)
+        compare(forwarded[1], Qt.Key_K)
         compare(forwarded[2], Qt.Key_Up)
     }
 }

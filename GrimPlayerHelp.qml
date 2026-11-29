@@ -91,11 +91,10 @@ Item {
             rows: [
                 { keys: "Alt + S", action: "Settings" },
                 { keys: "Alt + T", action: "Tag editor — edit the selection's tags and cover" },
-                { keys: "Alt + L", action: "Lyrics — toggle lyrics in the panes area" },
                 { keys: "Alt + K", action: "Karaoke — toggle the lyrics-only view in the player" },
                 { keys: "Alt + A", action: "Album view — the playing album's titles and cover" },
                 { keys: "Alt + P", action: "Now playing bar — toggle the footer; karaoke starts without it" },
-                { keys: "Alt + L  K  A", action: "Each view works from either of the others" }
+                { keys: "Alt + K  A", action: "Each view works from the other" }
             ]
         },
         {
@@ -108,7 +107,7 @@ Item {
             ]
         },
         {
-            title: "Lyrics view",
+            title: "Karaoke",
             rows: [
                 { keys: "j   k / ↑ ↓", action: "Scroll a line" },
                 { keys: "PgUp  PgDn", action: "Scroll a page" },

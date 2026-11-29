@@ -141,12 +141,13 @@ TestCase {
     // The tabs promise a home for every setting. Pin both the order and the
     // rows whose place is easiest to drift: the folder and keys in General, the
     // strip in Now playing, the browser in Library view, the info text in
-    // Album view.
+    // Album view. The words share one tab now; the reading view no longer has
+    // one of its own.
     function test_tabs_group_settings_by_subject() {
         var order = ["general", "nowPlaying", "artwork", "lyrics",
-            "library", "album", "karaoke", "lyricsView"]
+            "library", "album", "karaoke"]
         var names = ["General", "Now playing", "Artwork", "Lyrics", "Library view",
-            "Album view", "Karaoke view", "Lyrics view"]
+            "Album view", "Karaoke view"]
         compare(config.sections.length, order.length)
         for (var s = 0; s < order.length; s++) {
             compare(config.sections[s].tag, order[s])
@@ -172,13 +173,11 @@ TestCase {
             albumInfoYear: "album", albumInfoDuration: "album",
             albumDetailStyle: "album", albumInfoSize: "album",
             albumFont: "album", albumTrackSpacing: "album",
-            lyricsFollow: "lyricsView", lyricsAlign: "lyricsView",
-            lyricsFont: "lyricsView", lyricsWidth: "lyricsView",
-            lyricsInfoTitle: "lyricsView", lyricsInfoArtist: "lyricsView",
-            lyricsInfoAlbum: "lyricsView",
-            karaokeFollow: "karaoke", karaokeInfoTitle: "karaoke",
-            karaokeInfoArtist: "karaoke", karaokeInfoAlbum: "karaoke",
-            karaokeInfoDuration: "karaoke", karaokeBackgroundScale: "karaoke"
+            albumLyrics: "album", trackAlign: "album",
+            karaokeFollow: "karaoke", karaokeFont: "karaoke", karaokeAlign: "karaoke",
+            karaokeInfoTitle: "karaoke", karaokeInfoArtist: "karaoke",
+            karaokeInfoAlbum: "karaoke", karaokeInfoDuration: "karaoke",
+            karaokeBackgroundScale: "karaoke"
         }
         for (var key in homes) {
             var e = entryFor(key)
@@ -322,18 +321,18 @@ TestCase {
 
     function test_step_clamped_stops_at_both_ends() {
         var e = entryFor("karaokeFont")
-        // karaoke's size runs 0..8; nudging past an end must hold, not wrap to
-        // the opposite end and make the text look as if it collapsed.
+        // The shared word size runs -8..8; nudging past an end must hold, not
+        // wrap to the opposite end and make the text look as if it collapsed.
         config.assign(e, 8)
         config.stepClamped(e, 1)
         compare(config.karaokeFont, 8)
         config.stepClamped(e, -1)
         compare(config.karaokeFont, 7)
-        config.assign(e, 0)
+        config.assign(e, -8)
         config.stepClamped(e, -1)
-        compare(config.karaokeFont, 0)
+        compare(config.karaokeFont, -8)
         config.stepClamped(e, 1)
-        compare(config.karaokeFont, 1)
+        compare(config.karaokeFont, -7)
     }
 
     function test_strip_top_gap_starts_tight_and_survives_a_save() {
@@ -771,44 +770,38 @@ TestCase {
         }
     }
 
-    // Highlighting is a view choice on each word surface, not one global: the
-    // reading view's sits with its own rows and karaoke has its own. Following is
-    // only a value of it.
-    function test_each_word_surface_has_its_own_highlight() {
-        var l = entryFor("lyricsFollow")
-        compare(l.section, "lyricsView")
-        compare(l.label, "Highlight")
-        compare(l.options[0], "follow")
-        verify(config.textOf(l).indexOf("Highlight") === 0,
-            "the value should read as a kind of highlight")
+    // One highlight choice now serves both word surfaces: karaoke and the
+    // lyrics beside album view's titles. Following is only a value of it.
+    function test_one_highlight_choice_drives_both_word_surfaces() {
         var k = entryFor("karaokeFollow")
         compare(k.section, "karaoke")
         compare(k.label, "Highlight")
         compare(k.options[0], "follow")
         verify(config.textOf(k).indexOf("Highlight") === 0,
             "the value should read as a kind of highlight")
+        verify(entryFor("lyricsFollow") === null,
+            "the retired reading view should not leave its own highlight row")
 
-        // Both open marking the line as they always did, and each stored value
-        // survives validation on its own. An invalid value is ignored rather
-        // than silently turning either surface's highlight off.
-        compare(config.codeDefaults.lyricsFollow, "follow")
+        // It opens marking the line as before, and a stored value survives
+        // validation. An invalid value is ignored rather than silently turning
+        // either surface's highlight off.
         compare(config.codeDefaults.karaokeFollow, "follow")
-        config.applyStored({ lyricsFollow: "off", karaokeFollow: "highlight" })
-        compare(config.lyricsFollow, "off")
+        config.applyStored({ karaokeFollow: "off" })
+        compare(config.karaokeFollow, "off")
+        config.applyStored({ karaokeFollow: "highlight" })
         compare(config.karaokeFollow, "highlight")
         config.applyStored({ karaokeFollow: "bogus" })
         compare(config.karaokeFollow, "highlight")
     }
 
-    // Each header piece is its own switch on both word surfaces. The old single
-    // choice still folds into the switches on load, but an explicit switch wins
-    // over the stale value however the two arrive in the file.
+    // Each header piece is its own switch now. The old karaoke cycle and the
+    // retired reading switches and cycle are migration-only inputs when the
+    // matching karaoke switch is absent; an explicit switch, from either surface,
+    // wins over a stale combined value however the two arrive.
     function test_track_headers_are_independent_switches() {
-        var rows = ["lyricsInfoTitle", "lyricsInfoArtist", "lyricsInfoAlbum",
-            "karaokeInfoTitle", "karaokeInfoArtist", "karaokeInfoAlbum",
+        var rows = ["karaokeInfoTitle", "karaokeInfoArtist", "karaokeInfoAlbum",
             "karaokeInfoDuration"]
-        var expected = ["Title above lyrics", "Artist above lyrics", "Album above lyrics",
-            "Show track title", "Show artist", "Show album", "Show track length"]
+        var expected = ["Show track title", "Show artist", "Show album", "Show track length"]
         for (var i = 0; i < rows.length; i++) {
             var e = entryFor(rows[i])
             verify(e !== null, rows[i] + " is missing")
@@ -817,24 +810,20 @@ TestCase {
             compare(e.options[1], false)
             verify(e.after === undefined, rows[i] + " must be a top-level row")
         }
-        verify(entryFor("lyricsInfo") === null, "the lyrics cycle should be gone")
+        verify(entryFor("lyricsInfo") === null, "the reading cycle should be gone")
         verify(entryFor("karaokeInfo") === null, "the karaoke cycle should be gone")
-        // The header group leads each tab; the text settings below it are not
+        verify(entryFor("lyricsInfoTitle") === null, "the reading switches should be gone")
+        verify(entryFor("lyricsInfoArtist") === null, "the reading switches should be gone")
+        verify(entryFor("lyricsInfoAlbum") === null, "the reading switches should be gone")
+        // The header group leads the tab; the text settings below it are not
         // its children, so none of them should read as an indented subcategory.
-        var order = ["lyricsInfoTitle", "lyricsFollow", "karaokeInfoTitle", "karaokeFollow"]
-        for (var o = 0; o + 1 < order.length; o += 2) {
-            verify(config.visibleEntries.indexOf(entryFor(order[o]))
-                < config.visibleEntries.indexOf(entryFor(order[o + 1])),
-                order[o] + " should lead its tab")
-        }
-        var plain = ["lyricsFollow", "lyricsAlign", "lyricsFont", "karaokeFollow",
-            "karaokeFont", "karaokeAlign"]
+        verify(config.visibleEntries.indexOf(entryFor("karaokeInfoTitle"))
+            < config.visibleEntries.indexOf(entryFor("karaokeFollow")),
+            "the header should lead its tab")
+        var plain = ["karaokeFollow", "karaokeFont", "karaokeAlign"]
         for (var p = 0; p < plain.length; p++)
             verify(entryFor(plain[p]).after === undefined, plain[p] + " must not indent")
 
-        compare(config.codeDefaults.lyricsInfoTitle, true)
-        compare(config.codeDefaults.lyricsInfoArtist, true)
-        compare(config.codeDefaults.lyricsInfoAlbum, false)
         compare(config.codeDefaults.karaokeInfoTitle, true)
         compare(config.codeDefaults.karaokeInfoArtist, true)
         compare(config.codeDefaults.karaokeInfoAlbum, false)
@@ -842,21 +831,26 @@ TestCase {
             "a track's length is opt-in, unlike the release details")
 
         config.reset()
-        config.applyStored({ lyricsInfo: "off", karaokeInfo: "all" })
-        compare(config.lyricsInfoTitle, false)
-        compare(config.lyricsInfoArtist, false)
-        compare(config.lyricsInfoAlbum, false, "the reading view never had an album line")
-        compare(config.karaokeInfoTitle, true)
-        compare(config.karaokeInfoArtist, true)
-        compare(config.karaokeInfoAlbum, true)
+        config.applyStored({ lyricsInfo: "off" })
+        compare(config.karaokeInfoTitle, false, "the old reading choice still migrates")
+        compare(config.karaokeInfoArtist, false)
+        compare(config.karaokeInfoAlbum, false, "the reading cycle never had an album line")
 
         config.reset()
-        config.applyStored({ lyricsInfo: "title", karaokeInfo: "track" })
-        compare(config.lyricsInfoTitle, true)
-        compare(config.lyricsInfoArtist, false)
+        config.applyStored({ lyricsInfo: "both" })
         compare(config.karaokeInfoTitle, true)
-        compare(config.karaokeInfoArtist, false)
+        compare(config.karaokeInfoArtist, true)
         compare(config.karaokeInfoAlbum, false)
+
+        config.reset()
+        config.applyStored({ lyricsInfo: "all" })
+        compare(config.karaokeInfoAlbum, false, "an unknown old value is ignored")
+
+        config.reset()
+        config.applyStored({ lyricsInfo: "off", karaokeInfo: "all" })
+        compare(config.karaokeInfoTitle, true, "the karaoke cycle wins over the fallback")
+        compare(config.karaokeInfoArtist, true)
+        compare(config.karaokeInfoAlbum, true)
 
         config.reset()
         config.applyStored({ karaokeInfoAlbum: true, karaokeInfo: "off" })
@@ -866,8 +860,8 @@ TestCase {
         config.applyStored({ karaokeInfo: "bogus" })
         compare(config.karaokeInfoAlbum, true, "a stale cycle is ignored")
 
-        // Track length never belonged to the old header cycle, so an explicit
-        // switch survives it however the two arrive.
+        // Track length never belonged to either old cycle, so an explicit
+        // switch survives them however the values arrive.
         config.reset()
         config.applyStored({ karaokeInfoDuration: true, karaokeInfo: "off" })
         compare(config.karaokeInfoDuration, true, "an explicit length switch wins")
@@ -875,9 +869,30 @@ TestCase {
         compare(config.karaokeInfoDuration, true, "the old cycle never owned length")
 
         config.reset()
-        config.applyStored({ lyricsInfoAlbum: true, lyricsInfo: "off" })
-        compare(config.lyricsInfoTitle, false)
-        compare(config.lyricsInfoAlbum, true, "an explicit album switch wins")
+        config.applyStored({ karaokeInfoTitle: false, lyricsInfo: "both" })
+        compare(config.karaokeInfoTitle, false, "an explicit switch beats the fallback")
+        compare(config.karaokeInfoArtist, true, "the fallback still fills unset switches")
+
+        config.reset()
+        config.applyStored({ lyricsInfoTitle: false, lyricsInfoArtist: false,
+            lyricsInfoAlbum: true })
+        compare(config.karaokeInfoTitle, false, "the old reading switches still migrate")
+        compare(config.karaokeInfoArtist, false)
+        compare(config.karaokeInfoAlbum, true)
+
+        config.reset()
+        config.applyStored({ lyricsInfoTitle: false, karaokeInfoTitle: true })
+        compare(config.karaokeInfoTitle, true, "a karaoke switch wins over the old one")
+
+        config.reset()
+        config.applyStored({ lyricsInfoTitle: false, karaokeInfoTitle: true,
+            karaokeInfo: "all" })
+        compare(config.karaokeInfoTitle, true, "the explicit switch survives a stale cycle")
+
+        config.reset()
+        config.applyStored({ lyricsInfoTitle: false, karaokeInfo: "all" })
+        compare(config.karaokeInfoTitle, false, "an old switch beats a stale cycle")
+        compare(config.karaokeInfoAlbum, true, "the stale cycle still fills unset switches")
     }
 
     // The background wash had been sharing the side cover's size. It now has a
@@ -911,9 +926,36 @@ TestCase {
         compare(config.karaokeCoverScale, 50, "karaoke still takes the old size")
     }
 
-    // Karaoke lines the words up on its own setting, so the reading view's choice
-    // cannot move a view meant to be read from across the room.
-    function test_karaoke_has_its_own_alignment() {
+    // The one word size reaches below the theme now. It is the size karaoke
+    // multiplies for a distant read, and the plain size beside album view's
+    // titles; a file that only knows the retired reading size seeds it.
+    function test_word_size_can_shrink_below_the_theme() {
+        var e = entryFor("karaokeFont")
+        compare(e.section, "karaoke")
+        compare(e.label, "Text size")
+        compare(e.options[0], -8)
+        compare(e.options[e.options.length - 1], 8)
+        verify(e.options.indexOf(-1) >= 0 && e.options.indexOf(0) >= 0,
+            "the ladder should cross zero without a gap")
+        verify(entryFor("lyricsFont") === null, "the reading size row should be gone")
+        compare(config.codeDefaults.karaokeFont, 2)
+
+        config.applyStored({ karaokeFont: -4 })
+        compare(config.karaokeFont, -4)
+        config.applyStored({ karaokeFont: -50 })
+        compare(config.karaokeFont, -4, "an unoffered size is ignored")
+
+        config.reset()
+        config.applyStored({ lyricsFont: 5 })
+        compare(config.karaokeFont, 5, "an old reading size seeds the shared size")
+        config.reset()
+        config.applyStored({ lyricsFont: 5, karaokeFont: -3 })
+        compare(config.karaokeFont, -3, "an explicit shared size wins")
+    }
+
+    // One alignment lines up the words in karaoke and beside album view's
+    // titles; the titles themselves keep their own setting.
+    function test_words_share_one_alignment() {
         var e = entryFor("karaokeAlign")
         compare(e.section, "karaoke")
         compare(config.codeDefaults.karaokeAlign, "center")

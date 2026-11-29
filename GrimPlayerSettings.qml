@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 // The settings card, modal over the browser.
 //
 // The settings are cut into tabs by topic: General, Now playing, Artwork, Lyrics,
-// Library view, Album view, Karaoke view and Lyrics view. A tab is one subject
+// Library view, Album view and Karaoke view. A tab is one subject
 // rather than one kind of control, so a slider and a switch sit together where
 // their subject says they should, and a setting is always in the same place every
 // time the card opens.
@@ -117,7 +117,7 @@ Item {
                 || event.key === Qt.Key_M || event.key === Qt.Key_S
                 || event.key === Qt.Key_R)
         var altCommand = alt && (event.key === Qt.Key_S || event.key === Qt.Key_T
-            || event.key === Qt.Key_L || event.key === Qt.Key_K
+            || event.key === Qt.Key_K
             || event.key === Qt.Key_A || event.key === Qt.Key_C
             || event.key === Qt.Key_O || event.key === Qt.Key_P
             || event.key === Qt.Key_Equal || event.key === Qt.Key_Plus
