@@ -71,6 +71,14 @@ RowLayout {
     // read as one pair.
     Slider {
         id: volumeSlider
+        objectName: "volumeSlider"
+        // The panel handles every key on one catcher. A stock Slider has
+        // StrongFocus, so a press on the track gave it active focus and left
+        // the catcher behind: j/k and the hotkeys then went to the slider
+        // instead of the browser and nothing short of reopening the panel
+        // brought them back. NoFocus keeps the drag and click behaviour but
+        // leaves the catcher in charge; volume keys are Ctrl+Up/Down there.
+        focusPolicy: Qt.NoFocus
         visible: root.sliderVisible
         Layout.preferredWidth: Math.round(root.sliderWidth * root.uiScale)
         implicitHeight: Math.round(22 * root.uiScale)

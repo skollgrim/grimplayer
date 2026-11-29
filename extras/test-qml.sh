@@ -1,6 +1,7 @@
 #!/bin/sh
 # Run the QML-level tests: the palette cache, the theme's delegation to it, the
-# cover race guard, and the settings table's schema.
+# cover race guard, the settings table's schema, and the volume slider's focus
+# hand-off with the panel's key catcher.
 #
 # The real Quickshell types are C++ plugins that only load inside the running
 # shell, so the test imports stand-ins from extras/qmltest/stubs: an in-memory
