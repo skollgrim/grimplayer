@@ -265,6 +265,14 @@ function seekEdgeInset(thickness, uiScale) {
     return Math.round((bar + 2) * (asNumber(uiScale) || 1))
 }
 
+// Height of the reduced footer: one square seek bar with no room for a title or
+// transport. It reuses Seeker height so the same rung the normal bar is set to
+// draws the pure strip too; only the top pad stands down.
+function seekerOnlyHeight(seekThickness, uiScale) {
+    var ui = asNumber(uiScale) || 1
+    return Math.max(1, Math.round(asNumber(seekThickness) * ui))
+}
+
 // Height of the now-playing strip. Inline progress removes the clock's own row,
 // so the strip gives that space back instead of holding an empty band. Above a
 // 9px seeker the bar's slot grows, and the strip grows with it so the title keeps
@@ -409,6 +417,7 @@ if (typeof module !== "undefined" && module.exports) {
         companionTrackWidth: companionTrackWidth,
         coverBandVisible: coverBandVisible,
         seekEdgeInset: seekEdgeInset,
+        seekerOnlyHeight: seekerOnlyHeight,
         stripHeight: stripHeight,
         windowInset: windowInset,
         optionInt: optionInt,

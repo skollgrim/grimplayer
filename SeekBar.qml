@@ -28,6 +28,15 @@ Item {
     // On the strip's top edge the pointer's clock belongs below the bar, inside
     // the strip, rather than floating over the panes and their notices.
     property bool previewBelow: false
+    // The reduced footer draws only the two square rectangles. The handle and
+    // its clock are useful on a normal seek line but would spoil a bar that is
+    // meant to be nothing but progress.
+    property bool showHandle: true
+    property bool showPreview: true
+    // A thin visual bar still needs a comfortable grab target. Zero keeps the
+    // mouse area exactly on the drawn bar; a positive value grows it around the
+    // same centre without changing what is painted.
+    property real hitHeight: 0
     // Injected by the panel: the one clock format used everywhere else, so the
     // preview reads "1:23" rather than a second implementation of it.
     property var formatTime: function (seconds) { return String(Math.floor(seconds || 0)) }
@@ -50,6 +59,7 @@ Item {
     implicitHeight: Math.max(Math.round(14 * uiScale), root.thickness + Math.round(4 * uiScale))
 
     Rectangle {
+        objectName: "seekTrack"
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
         height: root.thickness
@@ -57,6 +67,7 @@ Item {
         color: root.theme ? Util.alpha(root.theme.foreground, 0.14) : Util.alpha(Color.foreground, 0.14)
     }
     Rectangle {
+        objectName: "seekFill"
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width * root.shown
         height: root.thickness
@@ -67,8 +78,9 @@ Item {
     // Handle, shown on hover or while dragging, so the bar reads as draggable
     // rather than as a progress display.
     Rectangle {
+        objectName: "seekHandle"
         anchors.verticalCenter: parent.verticalCenter
-        visible: seekArea.containsMouse || seekArea.pressed
+        visible: root.showHandle && (seekArea.containsMouse || seekArea.pressed)
         width: Math.round(11 * root.uiScale)
         height: Math.round(11 * root.uiScale)
         radius: Math.round(5.5 * root.uiScale)
@@ -82,7 +94,9 @@ Item {
     // flips it below the bar so it never covers the notices above the strip.
     Item {
         id: preview
-        visible: root.duration > 0 && (seekArea.containsMouse || seekArea.pressed)
+        objectName: "seekPreview"
+        visible: root.showPreview && root.duration > 0
+            && (seekArea.containsMouse || seekArea.pressed)
         width: previewLabel.implicitWidth + Math.round(14 * root.uiScale)
         height: Math.round(20 * root.uiScale)
         z: 2
@@ -111,7 +125,13 @@ Item {
 
     MouseArea {
         id: seekArea
-        anchors.fill: parent
+        objectName: "seekArea"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        height: root.hitHeight > 0
+            ? Math.max(parent.height, Math.round(root.hitHeight * root.uiScale))
+            : parent.height
         enabled: root.duration > 0
         hoverEnabled: true
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor

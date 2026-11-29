@@ -435,6 +435,16 @@ check("seekEdgeInset: the bar's slot plus air, scaled once", () => {
     assert.equal(Layout.seekEdgeInset(0, 1), 3)
 })
 
+check("seekerOnlyHeight: uses the same seeker rung, scaled once", () => {
+    assert.equal(Layout.seekerOnlyHeight(9, 1), 9)
+    assert.equal(Layout.seekerOnlyHeight(3, 1), 3)
+    assert.equal(Layout.seekerOnlyHeight(15, 1.25), 19)
+    assert.equal(Layout.seekerOnlyHeight(25, 1), 25)
+    assert.equal(Layout.seekerOnlyHeight(25, 1.25), 31)
+    assert.equal(Layout.seekerOnlyHeight(0, 1), 1)
+    assert.equal(Layout.seekerOnlyHeight("nope", 1), 1)
+})
+
 check("stripHeight: stacked progress keeps the original band", () => {
     assert.equal(Layout.stripHeight(false, 9, 1), 84)
     assert.equal(Layout.stripHeight(false, 3, 1), 84)

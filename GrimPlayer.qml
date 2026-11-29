@@ -761,6 +761,11 @@ Item {
     readonly property int seekEdgeInset: LayoutMath.seekEdgeInset(
         prefs.seekThickness, prefs.uiScale)
     readonly property int seekEdgeHeight: Math.max(1, prefs.seekThickness)
+    // The reduced footer's single square band. It takes the same height as every
+    // other placement of the seeker, so the Seeker height row edits it directly;
+    // only the top gap stands down, leaving no empty slot above the fill.
+    readonly property int seekerOnlyHeight: LayoutMath.seekerOnlyHeight(
+        prefs.seekThickness, prefs.uiScale)
     // Height of the now-playing strip. Named because the overlay anchor keeps all
     // three readouts clear of it: typed letters, transport replies and MPD errors.
     // They read it from here, so a change to the strip's height cannot leave a
@@ -773,13 +778,16 @@ Item {
     readonly property bool nowPlayingBarVisible: root.karaokeView
         ? root.karaokeBarVisible : prefs.showNowPlayingBar
     readonly property int stripHeight: root.nowPlayingBarVisible
-        ? LayoutMath.stripHeight(prefs.progressInline, prefs.seekThickness,
-            prefs.uiScale, prefs.stripSeekEdge, root.stripTopPad)
+        ? (prefs.stripSeekerOnly ? root.seekerOnlyHeight
+            : LayoutMath.stripHeight(prefs.progressInline, prefs.seekThickness,
+                prefs.uiScale, prefs.stripSeekEdge, root.stripTopPad))
         : 0
     // The separator is a quiet hairline in the shared rule colour and width. It
     // has its own switch, so it cannot borrow coverPaneRule's tie to paneSeparators,
-    // and it stands down when the seeker itself is the boundary.
+    // and it stands down when the seeker itself is the boundary or the whole strip
+    // has been reduced to one.
     readonly property int stripRule: prefs.stripSeparator && !prefs.stripSeekEdge
+        && !prefs.stripSeekerOnly
         ? Math.max(1, Math.round(prefs.borderWidth * prefs.uiScale))
         : 0
     readonly property color stripRuleColor: theme
@@ -1347,15 +1355,16 @@ Item {
         && root.lyricsTrackDuration !== ""
 
     // Both headers borrow album view's detail look: the same style, the same
-    // pixel size, the same muted rows and the same short gap above the words.
+    // muted rows and the same short gap above the words. Their pixel sizes are
+    // separate now, so karaoke can be read at its own distance.
     readonly property var lyricsDetailStyle: prefs.albumDetailStyle
     readonly property bool lyricsDetailLabel: root.lyricsDetailStyle === "label"
         || root.lyricsDetailStyle === "heading"
     readonly property bool lyricsDetailHeading: root.lyricsDetailStyle === "heading"
     readonly property int lyricsDetailTitleFont: Math.max(6,
-        Math.round(prefs.albumInfoSize * prefs.uiScale))
+        Math.round(prefs.karaokeInfoSize * prefs.uiScale))
     readonly property int lyricsDetailRowFont: Math.max(6,
-        Math.round((prefs.albumInfoSize - 1) * prefs.uiScale))
+        Math.round((prefs.karaokeInfoSize - 1) * prefs.uiScale))
 
     // The current line's colour. The cover accent is used when it is readable
     // on the panel's ground; otherwise the foreground ink takes over, so a
@@ -2488,8 +2497,10 @@ Item {
                 // The now-playing strip. Unchanged by the cover-band setting: the
                 // track details stay here, in the footer, whether or not the
                 // artwork pane is showing, so the bar looks the same either way
-                // and the artwork pane holds only the art.
+                // and the artwork pane holds only the art. Seeker only replaces
+                // the whole row with the single anchored bar below.
                 RowLayout {
+                    visible: !prefs.stripSeekerOnly
                     anchors.fill: parent
                     anchors.leftMargin: root.stripMargin
                     anchors.rightMargin: root.stripMargin
@@ -2682,7 +2693,7 @@ Item {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     height: root.seekEdgeHeight
-                    visible: prefs.stripSeekEdge
+                    visible: prefs.stripSeekEdge && !prefs.stripSeekerOnly
                     z: 3
                     theme: theme
                     uiScale: prefs.uiScale
@@ -2692,6 +2703,28 @@ Item {
                     formatTime: root.formatTime
                     square: true
                     previewBelow: true
+                    onSeekRequested: function (fraction) { root.seekToFraction(fraction) }
+                }
+
+                // The reduced footer: no title, clocks, transport or hairline --
+                // just the progress fill, square and flush on all four sides.
+                // It is separate from Seeker as edge; when both are on this one
+                // wins visually and the other waits unchanged underneath.
+                SeekBar {
+                    objectName: "seekerOnlyBar"
+                    anchors.fill: parent
+                    visible: prefs.stripSeekerOnly
+                    z: 4
+                    theme: theme
+                    uiScale: prefs.uiScale
+                    progress: root.progress
+                    duration: root.duration
+                    thickness: root.seekerOnlyHeight
+                    formatTime: root.formatTime
+                    square: true
+                    showHandle: false
+                    showPreview: false
+                    hitHeight: 16
                     onSeekRequested: function (fraction) { root.seekToFraction(fraction) }
                 }
             }

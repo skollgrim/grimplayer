@@ -18,7 +18,7 @@ With **Adaptive colours** on, the panel follows the playing album's sleeve:
 - **Cover art** — finds covers in the album folder, falls back to embedded art (extracted with `ffmpeg` and cached), and can optionally fetch missing covers online. **Artwork rounding** under Artwork sets the cover's corner radius from 0 (square) to 24px; the border ring follows it. Album view and karaoke each have a **Rounded cover** switch, on by default, that gives their large framed cover a 20px radius instead; turning it off follows the global radius. Karaoke's background wash stays square.
 - **Responsive artwork** — the cover gets its own pane on a window with room for it, and folds back to a small floating corner cover when the window is small. `Cover pane` pins that on or off, or leaves it to `auto`, which measures the window against the monitor it is on; `Pane above` tunes the window size floor the pane is kept to.
 - **Adaptive colours** — optionally matches the panel's colors to the playing album.
-- **A strip that gives way** — on a narrow window the now-playing strip tightens its margins and shortens the volume track, then drops the track and keeps the speaker, so the title and the transport never squeeze each other. Optional refinements draw a quiet **Strip separator** along its top edge in the pane rule colour and width, or turn the seeker itself into that boundary with **Seeker as edge**, which holds **Inline progress** on while it is active. Inline progress puts `elapsed | seek | total` on one row so the strip gives back the clock's empty space, and a taller seeker gets a taller strip so the title keeps its room. **Now playing bar** hides the whole footer — title, seeker and transport — so the views, album view included, can use the full height; `Alt` + `P` toggles the same setting. Karaoke starts barless regardless of it and has its own `Alt` + `P` state for the session. **Strip top gap** sets the air above the title from 0 to 24px, starting tight at 2px; the strip grows with it while the title and transport stay put. **Time size** simply picks Small or Regular. All are in Now playing.
+- **A strip that gives way** — on a narrow window the now-playing strip tightens its margins and shortens the volume track, then drops the track and keeps the speaker, so the title and the transport never squeeze each other. Optional refinements draw a quiet **Strip separator** along its top edge in the pane rule colour and width, or turn the seeker itself into that boundary with **Seeker as edge**, which holds **Inline progress** on while it is active. **Seeker only** is a separate switch that reduces the whole footer to one square accent bar, filling the strip on all four sides; its height comes from the existing **Seeker height** row, moved directly under the switch and extended from 3px to 25px, so the same rung edits both arrangements. It takes precedence over the separator, top gap and seeker edge visually while leaving every stored choice underneath untouched. Inline progress puts `elapsed | seek | total` on one row so the strip gives back the clock's empty space, and a taller seeker gets a taller strip so the title keeps its room. **Now playing bar** hides the whole footer — title, seeker and transport — so the views, album view included, can use the full height; `Alt` + `P` toggles the same setting. Karaoke starts barless regardless of it and has its own `Alt` + `P` state for the session. **Strip top gap** sets the air above the title from 0 to 24px, starting tight at 2px; the strip grows with it while the title and transport stay put. **Time size** simply picks Small or Regular. All are in Now playing.
 - **Keyboard style** — choose what letter keys do: `Find` jumps to a matching row as you type (the default), `Vim` uses `j/k/h/l/g/G` to navigate, and `Off` leaves letters inert while arrows still work. During a find, `Space` adds a word to the search instead of toggling playback. Typed letters, transport replies and MPD errors all share one position and size — **Notice position** under General puts them above the now-playing strip or in the middle of the tracks pane, and **Notice size** sets their text size together. In the tracks pane a number jumps to that track.
 - **Quiet track numbers** — the tracks pane writes `01.` or `01 -` before each title, and can hold the number back in the same muted ink as the durations.
 - **Lyrics** — embedded lyrics, a `.lrc`/`.txt` beside the track, or the shared `~/.lyrics` cache, read before anything is fetched; synced lyrics highlight the playing line, and can follow it. The words appear in karaoke or beside album view's titles, with one size, header and highlight choice under **Karaoke view**.
@@ -375,8 +375,10 @@ header sits directly above the words as one centred block, the way album details
 sit above the titles, rather than being pinned high in the pane; **Show track
 title**, **Show artist**, **Show album** and **Show track length** each write
 their piece onto that line, so any one can stand alone. The rows borrow
-**Detail style** and **Detail size** from Album view, so karaoke's heading is the same small muted
-heading as the record's caption instead of a larger, foreground one. A set too
+**Detail style** from Album view, so karaoke's heading has the same small muted
+look as the record's caption instead of a larger, foreground one, while **Info
+text size** under Karaoke view sets their pixel size on its own slider, resting at
+12px. A set too
 long to fit puts the header at the top and scrolls the words beneath it. The **Cover** setting puts a
 full-size cover to the right of the lyrics, matching the artwork pane at full
 size, which shifts the text left into the room that leaves; in **Background** it
@@ -422,12 +424,13 @@ record's name, **Show artist** its artist, **Show year** its release year and
 with the artist. **Detail style** picks a muted sleeve label, a
 heavier label or a small heading — the default — and **Detail size** sets the
 type in pixels from 6px up, resting at 12px; unlike the old combined row, size
-and weight no longer move together. Those two rows also dress karaoke's header,
-so the two surfaces read the same way. Both ask the theme font for its slashed
-zero, keeping JetBrains Mono's letterforms without the dot inside `0`. The caption follows **Track alignment** and
+and weight no longer move together. The style row also dresses karaoke's header,
+so the two surfaces read the same way; their sizes are separate, with karaoke's
+own **Info text size** slider under Karaoke view. Both ask the theme font for its
+slashed zero, keeping JetBrains Mono's letterforms without the dot inside `0`. The caption follows **Track alignment** and
 sits immediately above the first title: the two are centred as one block, so the
-gap does not grow with the length of the album. `Info text` now sizes only the
-*Up next* label and the MPD status line. The same tab's
+gap does not grow with the length of the album. `Up next text` now sizes only the
+*Up next* label and the MPD status line, resting at `+4 px`. The same tab's
 `Track title size` and `Track spacing` set the type size and the gap between
 titles for album view alone, so the browser's `Rows` no longer changes them;
 `Alt` + `=` / `-` nudges the title size while this view is showing.
@@ -453,8 +456,10 @@ for the album that follows this one in the library, captioned **Up next**. It is
 a glance rather than a control: it takes no input, and it disappears when there
 is no next album, when shuffle or repeat is on (neither walks the library in
 tree order), when **Up next cover** under **Album view** is off, and when the
-lyrics share the surface and would sit under it. **Up next cover size** on the
-same tab runs from 100% (the smallest tile) through 150% (the default) to 200%.
+lyrics share the surface and would sit under it. Its two child rows sit under
+**Up next cover**: **Up next text** sizes the caption and the MPD status line,
+defaulting to `+4 px`, and **Up next cover size** runs from 100% (the smallest
+tile) through 150% (the default) to 200%.
 
 The mouse works too: click a row in the browser to select it and move the caret
 into the next pane (playback still needs `Enter`; in album view a click plays the

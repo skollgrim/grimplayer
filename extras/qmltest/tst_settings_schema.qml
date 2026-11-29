@@ -164,7 +164,7 @@ TestCase {
             showNowPlayingBar: "nowPlaying",
             iconSize: "nowPlaying", fontTitle: "nowPlaying",
             fontBody: "nowPlaying", stripSeparator: "nowPlaying", stripSeekEdge: "nowPlaying",
-            progressInline: "nowPlaying", quietTime: "nowPlaying",
+            stripSeekerOnly: "nowPlaying", progressInline: "nowPlaying", quietTime: "nowPlaying",
             coverRoundness: "artwork",
             albumCoverRound: "album", karaokeCoverRound: "karaoke",
             albumCoverScale: "album", karaokeCoverScale: "karaoke",
@@ -177,7 +177,7 @@ TestCase {
             karaokeFollow: "karaoke", karaokeFont: "karaoke", karaokeAlign: "karaoke",
             karaokeInfoTitle: "karaoke", karaokeInfoArtist: "karaoke",
             karaokeInfoAlbum: "karaoke", karaokeInfoDuration: "karaoke",
-            karaokeBackgroundScale: "karaoke"
+            karaokeInfoSize: "karaoke", karaokeBackgroundScale: "karaoke"
         }
         for (var key in homes) {
             var e = entryFor(key)
@@ -273,16 +273,64 @@ TestCase {
         compare(config.stripSeekEdge, true, "an invalid value should be ignored")
     }
 
+    // The reduced footer is its own switch, not a flavour of Seeker as edge.
+    // It starts off, persists, and stands the separator and top pad down without
+    // touching either stored choice.
+    function test_seeker_only_starts_off_and_suppresses_strip_details() {
+        config.reset()
+        var e = entryFor("stripSeekerOnly")
+        compare(e.label, "Seeker only")
+        compare(config.codeDefaults.stripSeekerOnly, false)
+        compare(config.stripSeekerOnly, false)
+        config.applyStored({ stripSeekerOnly: true, stripSeparator: true,
+            stripTopGap: 10, stripSeekEdge: true })
+        compare(config.stripSeekerOnly, true)
+        compare(config.stripSeparator, true, "the separator choice is kept")
+        compare(config.stripTopGap, 10, "the top gap choice is kept")
+        compare(config.stripSeekEdge, true, "the edge choice is independent")
+        var height = entryFor("seekThickness")
+        verify(config.isActive(height), "the pure bar's height stays editable")
+        compare(height.orderAfter, "stripSeekerOnly",
+            "the height row sits under the switch that uses it")
+        var rows = config.sectionLists.nowPlaying
+        verify(rows.indexOf(entryFor("stripSeekerOnly"))
+            < rows.indexOf(height), "the height follows its switch")
+        verify(!config.isActive(entryFor("stripSeparator")),
+            "the separator has nothing to draw under Seeker only")
+        verify(!config.isActive(entryFor("stripTopGap")),
+            "the top gap would leave an empty band")
+        config.applyStored({ stripSeekerOnly: "nope" })
+        compare(config.stripSeekerOnly, true, "an invalid value should be ignored")
+        config.applyStored({ stripSeekerOnly: false })
+        verify(config.isActive(entryFor("stripSeparator")))
+        verify(config.isActive(entryFor("stripTopGap")))
+    }
+
+    // Seeker only owns the whole band, so it neither forces nor follows the
+    // in-strip clock arrangement; the stored choice comes back unchanged.
+    function test_seeker_only_leaves_inline_progress_alone() {
+        config.reset()
+        config.applyStored({ stripSeekerOnly: true, progressInline: false })
+        var e = entryFor("progressInline")
+        verify(config.isActive(e), "inline progress is not part of the pure mode")
+        compare(config.valueFor(e), false, "the stored choice survives")
+        compare(config.progressInline, false)
+    }
+
     // Line width still has a job with the pane rules off when the strip separator
     // is on; the seeker edge uses its own thickness instead of this width.
     function test_line_width_stays_live_for_the_strip_separator() {
         var e = entryFor("borderWidth")
         config.applyStored({ paneSeparators: false, paneHeadings: false,
-            stripSeparator: true, stripSeekEdge: false })
+            stripSeparator: true, stripSeekEdge: false, stripSeekerOnly: false })
         verify(config.isActive(e))
         config.applyStored({ stripSeekEdge: true })
         verify(!config.isActive(e), "the seeker edge replaces the hairline")
-        config.applyStored({ stripSeekEdge: false, stripSeparator: false })
+        config.applyStored({ stripSeekEdge: false, stripSeekerOnly: false })
+        verify(config.isActive(e))
+        config.applyStored({ stripSeekerOnly: true })
+        verify(!config.isActive(e), "the pure seeker also replaces the hairline")
+        config.applyStored({ stripSeekerOnly: false, stripSeparator: false })
         verify(!config.isActive(e))
     }
 
@@ -308,15 +356,16 @@ TestCase {
 
     function test_cycle_steps_and_wraps() {
         var e = entryFor("seekThickness")
-        // resting at 9 in [3, 5, 7, 9, 11, 13, 15]
+        // resting at 9 in [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25]
         config.cycle(e, 1)
         compare(config.seekThickness, 11)
         config.cycle(e, -1)
         compare(config.seekThickness, 9)
-        // From the first rung, a step back lands on the last.
+        // From the first rung, a step back lands on the new 25px ceiling.
+        compare(e.options[e.options.length - 1], 25)
         config.assign(e, 3)
         config.cycle(e, -1)
-        compare(config.seekThickness, 15)
+        compare(config.seekThickness, 25)
     }
 
     function test_step_clamped_stops_at_both_ends() {
@@ -449,7 +498,7 @@ TestCase {
 
     // Album view's details are separate switches now, the way karaoke's header
     // is. The old cycle is gone; style and size are rows of their own rather than
-    // side effects of the shared Info text size. The caption always follows the
+    // side effects of the shared Up next text size. The caption always follows the
     // titles, so alignment is not a choice at all.
     function test_album_details_are_independent_entries() {
         var rows = ["albumInfoTitle", "albumInfoArtist", "albumInfoYear",
@@ -503,9 +552,17 @@ TestCase {
         verify(!config.isActive(size), "size waits for a visible detail")
 
         var info = entryFor("fontCaption")
-        compare(info.label, "Info text")
+        compare(info.label, "Up next text")
+        compare(info.after, "upNextCover", "the row belongs under Up next cover")
+        var albumRows = config.sectionLists.album
+        verify(albumRows.indexOf(entryFor("upNextCover"))
+            < albumRows.indexOf(info), "the text row follows its parent")
+        verify(albumRows.indexOf(info)
+            < albumRows.indexOf(entryFor("upNextCoverSize")),
+            "the text row sits above the cover's size")
         verify(info.options[info.options.length - 1] >= 16,
-            "Info text should still reach +16")
+            "Up next text should still reach +16")
+        compare(config.codeDefaults.fontCaption, 4)
     }
 
     // The old caption switch and the album-details cycle both fold into the new
@@ -573,8 +630,8 @@ TestCase {
         compare(details()[3], true, "a stale cycle is ignored")
     }
 
-    // Style and size used to be tied together through Info text, which also
-    // sizes the Up next label and the status line. Those two keep their old size,
+    // Style and size used to be tied together through the row now called Up next
+    // text, which also sizes the status line. Those two keep their old size,
     // while the album details take their own style and size from the same past.
     // Version 3 changed that size from an offset to pixels, so older numbers are
     // converted against the theme's 12px small text before the row sees them.
@@ -593,11 +650,11 @@ TestCase {
         config.reset()
         config.applyStored({ albumInfoStyle: "quiet" })
         compare(config.albumDetailStyle, "muted")
-        compare(config.fontCaption, 0)
+        compare(config.fontCaption, 4, "a file with no offset keeps the new resting size")
         config.reset()
         config.applyStored({ albumInfoStyle: "heading" })
         compare(config.albumDetailStyle, "heading")
-        compare(config.fontCaption, 4, "the old style keeps its Info text lift")
+        compare(config.fontCaption, 8, "the old lift sits on the +4 resting size")
         compare(config.albumInfoSize, 16, "heading's old lift becomes 16px")
         config.reset()
         config.applyStored({ albumInfoStyle: "heading", fontCaption: 6 })
@@ -618,7 +675,7 @@ TestCase {
             albumDetailStyle: "muted", fontCaption: 3 })
         compare(config.albumInfoSize, 8)
         compare(config.albumDetailStyle, "muted", "an explicit style wins")
-        compare(config.fontCaption, 3, "Info text is independent again")
+        compare(config.fontCaption, 3, "Up next text is independent again")
         config.applyStored({ version: 3, albumInfoSize: 6 })
         compare(config.albumInfoSize, 6, "the 6px floor is accepted")
         config.applyStored({ version: 3, albumInfoSize: 7 })
@@ -627,7 +684,7 @@ TestCase {
         compare(config.albumInfoSize, 6, "an invalid size is ignored")
 
         // A style chosen in the new card must not be read as the retired key:
-        // saving it and reloading leaves Info text exactly where it was.
+        // saving it and reloading leaves Up next text exactly where it was.
         config.reset()
         config.applyStored({ version: 3, fontCaption: 6, albumDetailStyle: "heading" })
         compare(config.fontCaption, 6)
@@ -893,6 +950,43 @@ TestCase {
         config.applyStored({ lyricsInfoTitle: false, karaokeInfo: "all" })
         compare(config.karaokeInfoTitle, false, "an old switch beats a stale cycle")
         compare(config.karaokeInfoAlbum, true, "the stale cycle still fills unset switches")
+    }
+
+    // Karaoke's header used to take album view's detail size. It now has its own
+    // numeric row, greyed with the switches it sizes, and an old file inherits the
+    // size its header already had until the new slider is moved.
+    function test_karaoke_header_has_its_own_size() {
+        var e = entryFor("karaokeInfoSize")
+        verify(e !== null, "the header size slider is missing")
+        compare(e.label, "Info text size")
+        compare(e.section, "karaoke")
+        compare(e.options[0], 6)
+        verify(e.options.indexOf(12) >= 0, "12px should be offered")
+        verify(e.options.indexOf(7) < 0, "the ramp stays on even pixels")
+        compare(config.codeDefaults.karaokeInfoSize, 12)
+        compare(config.karaokeInfoSize, 12)
+        verify(config.isActive(e), "the slider follows the visible header")
+
+        config.reset()
+        config.applyStored({ version: 4, karaokeInfoSize: 20 })
+        compare(config.karaokeInfoSize, 20)
+        config.applyStored({ version: 4, karaokeInfoSize: 7 })
+        compare(config.karaokeInfoSize, 20, "a value off the rungs is ignored")
+        config.applyStored({ version: 4, karaokeInfoSize: "nope" })
+        compare(config.karaokeInfoSize, 20, "an invalid size is ignored")
+
+        config.reset()
+        config.applyStored({ version: 3, albumInfoSize: 20 })
+        compare(config.karaokeInfoSize, 20, "an old header keeps the album size")
+        config.reset()
+        config.applyStored({ version: 3, albumInfoSize: 20, karaokeInfoSize: 14 })
+        compare(config.karaokeInfoSize, 14, "an explicit slider value wins")
+
+        config.reset()
+        config.applyStored({ version: 4, karaokeInfoTitle: false,
+            karaokeInfoArtist: false, karaokeInfoAlbum: false,
+            karaokeInfoDuration: false })
+        verify(!config.isActive(e), "the size waits for a visible detail")
     }
 
     // The background wash had been sharing the side cover's size. It now has a

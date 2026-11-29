@@ -148,6 +148,11 @@ Item {
         // the transport does not get pushed around when this is switched on.
         property bool stripSeekEdge: false
 
+        // Reduce the footer to nothing but a thin, square seek bar that fills the
+        // strip edge to edge. It takes precedence over the separator, top pad and
+        // seeker-edge styling without changing any of those stored choices.
+        property bool stripSeekerOnly: false
+
         // How the strip's progress reads. On, elapsed, seek and total share one
         // row and the strip gives back the space the old clock line took; off
         // restores the stacked seek and `elapsed / total` line.
@@ -185,7 +190,7 @@ Item {
         // heavier without growing.
         property string albumDetailStyle: "heading"
         // Absolute pixel size of the album details, with a 6px floor, independent
-        // of Info text, which now belongs to the Up next label and MPD status
+        // of Up next text, which belongs to the Up next label and MPD status
         // line. The caption always follows the titles' alignment.
         property int albumInfoSize: 12
 
@@ -317,7 +322,10 @@ Item {
         property int fontSubtitle: 0
         property int fontBody: 2
         property int fontBodySmall: 4
-        property int fontCaption: 0
+        // The Up next label and the MPD status line read a little larger than the
+        // theme's caption. Four pixels up is the resting look; it is still an
+        // offset, so a theme change restyles the two lines with everything else.
+        property int fontCaption: 4
 
         // ---- lyrics ----
         //
@@ -359,6 +367,10 @@ Item {
         property bool karaokeInfoArtist: true
         property bool karaokeInfoAlbum: false
         property bool karaokeInfoDuration: false
+        // Pixel size of the details above the karaoke words, and above the lyrics
+        // sharing album view. It starts where album view's caption starts, but a
+        // slider lets the two headers be sized apart when one surface needs it.
+        property int karaokeInfoSize: 12
         // Where karaoke puts the cover: "side" sets it to the right of the
         // lyrics and shifts the text left, "background" lays a sized wash over
         // the view at low opacity behind the text, and "hide" leaves the lyrics
@@ -482,7 +494,7 @@ Item {
                     "keyboardStyle", "rowSpacing", "findPlace",
                     "findScale", "rowSeparators",
                     "focusGlow", "paneHeadings", "paneSeparators", "borderWidth", "stripSeparator",
-                    "stripSeekEdge", "progressInline", "quietTime", "coverBorder", "coverPlaceholder",
+                    "stripSeekEdge", "stripSeekerOnly", "progressInline", "quietTime", "coverBorder", "coverPlaceholder",
                     "coverBorderWidth", "coverRoundness", "albumCoverRound", "karaokeCoverRound",
                     "upNextCover", "upNextCoverSize",
                     "albumInfoTitle", "albumInfoArtist", "albumInfoYear", "albumInfoDuration",
@@ -500,7 +512,7 @@ Item {
                     "karaokeAlign", "karaokeFollow",
                     "lyricsDim", "lyricsResume", "lyricsSpacing",
                     "karaokeFont", "karaokeInfoTitle", "karaokeInfoArtist",
-                    "karaokeInfoAlbum", "karaokeInfoDuration", "karaokeCover",
+                    "karaokeInfoAlbum", "karaokeInfoDuration", "karaokeInfoSize", "karaokeCover",
                     "karaokeCoverOpacity", "karaokeBackgroundScale",
                     "lyricsOffset", "lyricsClickSeek", "lyricsDownloads"]
         for (var i = 0; i < keys.length; i++) {
@@ -510,8 +522,9 @@ Item {
         // The schema this file was written under. Bumped only when the meaning of
         // a stored value changes rather than the value itself, so a load can tell
         // an old file from a new one. The first renumbered the repeat modes; the
-        // second changed album details' size from a theme offset to pixels.
-        out.version = 3
+        // second changed album details' size from a theme offset to pixels; the
+        // third gave karaoke's header its own size.
+        out.version = 4
         var body = JSON.stringify(out, null, 2)
         // The same FileView that reads the file writes it back, so there is one
         // code path for persistence rather than a native read beside a shell
@@ -615,26 +628,31 @@ Item {
                 obj.albumInfoDuration = oldAlbumInfo === "full"
         }
         // Caption style and caption size were two rows over the same line before
-        // Info text took over, and Info text also sizes the Up next label and the
-        // MPD status line. Fold the old style's size lift into that shared offset
-        // so those two lines keep their look; the album details now take their
-        // own size and style from the same history. The old key is read only here
-        // so a style chosen in the new card can never be mistaken for it.
+        // Up next text took over, and that row also sizes the MPD status line.
+        // Fold the old style's size lift into that shared offset so those two
+        // lines keep their look; the album details now take their own size and
+        // style from the same history. The old key is read only here so a style
+        // chosen in the new card can never be mistaken for it. A file with no
+        // offset starts from the row's new +4 resting size.
         var oldCaptionStyle = obj.albumInfoStyle
         var oldStyleLift = oldCaptionStyle === "heading" ? 4
             : oldCaptionStyle === "label" ? 1 : 0
+        var oldInfoOffset = Number(obj.fontCaption)
+        var oldInfoReadable = isFinite(oldInfoOffset)
         if (oldStyleLift !== 0) {
-            var oldInfoOffset = Number(obj.fontCaption)
-            if (!isFinite(oldInfoOffset)) oldInfoOffset = 0
+            var captionBase = oldInfoReadable ? oldInfoOffset : codeDefaults.fontCaption
             obj.fontCaption = Math.max(-4,
-                Math.min(16, oldInfoOffset + oldStyleLift))
+                Math.min(16, captionBase + oldStyleLift))
         }
         // Version 3 changed the detail size from an offset to a pixel size. An
-        // older file's stored number, or its Info-text offset where there was no
-        // detail row yet, is converted before the row's options are checked.
+        // older file's stored number, or its Up next text offset where there was
+        // no detail row yet, is converted before the row's options are checked.
+        // The detail conversion starts from the old zero offset, not the row's
+        // new +4 resting size, so an old heading still lands at 16px.
         var legacyDetailSize = Number(obj.version || 0) < 3
+        var legacyDetailOffset = (oldInfoReadable ? oldInfoOffset : 0) + oldStyleLift
         var rawDetailSize = legacyDetailSize
-            ? (obj.albumInfoSize !== undefined ? obj.albumInfoSize : obj.fontCaption)
+            ? (obj.albumInfoSize !== undefined ? obj.albumInfoSize : legacyDetailOffset)
             : (obj.albumInfoSize !== undefined ? obj.albumInfoSize : 12)
         var infoBase = Number(rawDetailSize)
         var infoFinite = isFinite(infoBase)
@@ -647,6 +665,13 @@ Item {
             else obj.albumDetailStyle = legacyDetailSize
                 ? (infoBase >= 4 ? "heading" : infoBase >= 1 ? "label" : "muted")
                 : "heading"
+        }
+        // Version 4 gave karaoke's header its own size. A file from before the
+        // split has no key, so seed it from the album caption size the header was
+        // already using. An explicit new value always wins.
+        if (obj.karaokeInfoSize === undefined && Number(obj.version || 0) < 4
+                && typeof obj.albumInfoSize === "number") {
+            obj.karaokeInfoSize = obj.albumInfoSize
         }
         // Karaoke used to share the old reading view's size. A file written
         // before the split has no karaokeFont, so seed it from that size: the
@@ -828,6 +853,7 @@ Item {
     readonly property int borderWidth: store.borderWidth
     readonly property bool stripSeparator: store.stripSeparator
     readonly property bool stripSeekEdge: store.stripSeekEdge
+    readonly property bool stripSeekerOnly: store.stripSeekerOnly
     // With the seeker as the edge the stacked arrangement has no bar to stack,
     // so the strip always uses the inline geometry. The stored choice is left
     // alone; it comes back when the edge is switched off.
@@ -897,6 +923,9 @@ Item {
     readonly property bool karaokeInfoArtist: store.karaokeInfoArtist
     readonly property bool karaokeInfoAlbum: store.karaokeInfoAlbum
     readonly property bool karaokeInfoDuration: store.karaokeInfoDuration
+    readonly property int karaokeInfoSize: store.karaokeInfoSize
+    readonly property bool karaokeInfoVisible: store.karaokeInfoTitle
+        || store.karaokeInfoArtist || store.karaokeInfoAlbum || store.karaokeInfoDuration
     readonly property string karaokeCover: store.karaokeCover
     readonly property real karaokeCoverOpacity: store.karaokeCoverOpacity
     readonly property int lyricsOffset: store.lyricsOffset
@@ -1144,7 +1173,8 @@ Item {
             options: [1, 2, 3, 4],
             dependsOn: function () {
                 return store.paneSeparators || store.paneHeadings
-                    || (store.stripSeparator && !store.stripSeekEdge)
+                    || (store.stripSeparator && !store.stripSeekEdge
+                        && !store.stripSeekerOnly)
             },
             after: "paneSeparators",
             format: function (v) { return v + " px" }
@@ -1196,8 +1226,9 @@ Item {
             key: "stripSeparator",
             section: "nowPlaying",
             label: "Strip separator",
-            hint: "Draw a quiet hairline above the now-playing strip in the pane rule colour",
-            options: [true, false]
+            hint: "Draw a quiet hairline above the now-playing strip in the pane rule colour; Seeker only stands it down without forgetting it",
+            options: [true, false],
+            dependsOn: function () { return !store.stripSeekerOnly }
         },
         {
             key: "stripSeekEdge",
@@ -1206,6 +1237,13 @@ Item {
             hint: "Use the seek bar as the strip's full-width top boundary instead of a separate hairline",
             options: [true, false],
             orderAfter: "stripSeparator"
+        },
+        {
+            key: "stripSeekerOnly",
+            section: "nowPlaying",
+            label: "Seeker only",
+            hint: "Reduce the now-playing bar to a square seek bar filling the strip at Seeker height; the separator and top gap stand down while it is on",
+            options: [true, false]
         },
         {
             key: "progressInline",
@@ -1232,22 +1270,28 @@ Item {
             key: "seekThickness",
             section: "nowPlaying",
             label: "Seeker height",
-            hint: "How thick the bar above the transport is drawn",
-            // Rungs up to 15: the bar is a thin strip by default, and 9 is the
-            // bottom of the useful range rather than its top. The bar's slot and
-            // the strip both grow with it (see SeekBar and LayoutMath.stripHeight),
-            // so a thicker bar takes more room rather than crowding the title.
-            options: [3, 5, 7, 9, 11, 13, 15],
+            hint: "How thick the bar above the transport is drawn; Seeker only uses the same height for its full-strip bar",
+            // Rungs up to 25: the bar is a thin strip by default, and 9 is the
+            // bottom of the useful range rather than its top. Five rungs above
+            // the old 15px ceiling give Seeker only a genuinely tall band too.
+            // The bar's slot and the strip both grow with it (see SeekBar and
+            // LayoutMath.stripHeight), so a thicker bar takes more room rather
+            // than crowding the title. The row sits under Seeker only so its
+            // height is easy to find there; orderAfter keeps the sibling
+            // alignment because it is not a child the toggle switches off.
+            options: [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25],
+            orderAfter: "stripSeekerOnly",
             format: function (v) { return v + " px" }
         },
         {
             key: "stripTopGap",
             section: "nowPlaying",
             label: "Strip top gap",
-            hint: "Air above the now-playing title. The strip grows by the same amount, so the title and transport stay put",
+            hint: "Air above the now-playing title. The strip grows by the same amount, so the title and transport stay put; Seeker only ignores it and keeps the choice",
             // Zero restores the old flush title; 2 is the tight default. The
             // wider rungs above it are for a panel read from further away.
             options: [0, 2, 4, 6, 8, 10, 12, 16, 20, 24],
+            dependsOn: function () { return !store.stripSeekerOnly },
             format: function (v) { return v + " px" }
         },
         {
@@ -1462,14 +1506,6 @@ Item {
             format: function (v) { return v + " px" }
         },
         {
-            key: "fontCaption",
-            section: "album",
-            label: "Info text",
-            hint: "Size of the Up next label and the MPD status line, as an offset from the theme; album view's own details have Detail size",
-            options: [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16],
-            format: root.deltaText
-        },
-        {
             key: "trackAlign",
             section: "album",
             label: "Track alignment",
@@ -1505,6 +1541,15 @@ Item {
             label: "Up next cover",
             hint: "Preview the next album's art in the corner above the now-playing bar",
             options: [true, false],
+        },
+        {
+            key: "fontCaption",
+            section: "album",
+            label: "Up next text",
+            hint: "Size of the Up next label and the MPD status line, as an offset from the theme; +4 px is the resting size",
+            options: [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16],
+            after: "upNextCover",
+            format: root.deltaText
         },
         {
             key: "upNextCoverSize",
@@ -1613,6 +1658,17 @@ Item {
             label: "Show track length",
             hint: "Write the playing track's duration above the karaoke words and above the lyrics sharing album view",
             options: [true, false],
+        },
+        {
+            key: "karaokeInfoSize",
+            section: "karaoke",
+            label: "Info text size",
+            hint: "Pixel size of the track details above the karaoke words and above the lyrics sharing album view, from 6px up; starts at 12px and is separate from the word size",
+            // The same even ramp as album view's caption, so the two headers
+            // can be matched exactly or sized apart without losing their floor.
+            options: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28],
+            dependsOn: function () { return root.karaokeInfoVisible },
+            format: function (v) { return v + " px" }
         },
         {
             key: "karaokeFollow",
