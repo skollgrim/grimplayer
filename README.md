@@ -18,7 +18,8 @@ With **Adaptive colours** on, the panel follows the playing album's sleeve:
 - **Cover art** — finds covers in the album folder, falls back to embedded art (extracted with `ffmpeg` and cached), and can optionally fetch missing covers online. **Artwork rounding** under Artwork sets the cover's corner radius from 0 (square) to 24px; the border ring follows it. Album view and karaoke each have a **Rounded cover** switch, on by default, that gives their large framed cover a 20px radius instead; turning it off follows the global radius. Karaoke's background wash stays square.
 - **Responsive artwork** — the cover gets its own pane on a window with room for it, and folds back to a small floating corner cover when the window is small. `Cover pane` pins that on or off, or leaves it to `auto`, which measures the window against the monitor it is on; `Pane above` tunes the window size floor the pane is kept to.
 - **Adaptive colours** — optionally matches the panel's colors to the playing album.
-- **A strip that gives way** — on a narrow window the now-playing strip tightens its margins and shortens the volume track, then drops the track and keeps the speaker, so the title and the transport never squeeze each other. Optional refinements draw a quiet **Strip separator** along its top edge in the pane rule colour and width, or turn the seeker itself into that boundary with **Seeker as edge**, which holds **Inline progress** on while it is active. **Seeker only** is a separate switch that reduces the whole footer to one square accent bar, filling the strip on all four sides; its height comes from the existing **Seeker height** row, moved directly under the switch and extended from 3px to 25px, so the same rung edits both arrangements. It takes precedence over the separator, top gap and seeker edge visually while leaving every stored choice underneath untouched. Inline progress puts `elapsed | seek | total` on one row so the strip gives back the clock's empty space, and a taller seeker gets a taller strip so the title keeps its room. **Now playing bar** hides the whole footer — title, seeker and transport — so the views, album view included, can use the full height; `Alt` + `P` toggles the same setting. Karaoke starts barless regardless of it and has its own `Alt` + `P` state for the session. **Strip top gap** sets the air above the title from 0 to 24px, starting tight at 2px; the strip grows with it while the title and transport stay put. **Time size** simply picks Small or Regular. All are in Now playing.
+- **A strip that gives way** — on a narrow window the now-playing strip tightens its margins and shortens the volume track, then drops the track and keeps the speaker, so the title and the transport never squeeze each other. Optional refinements draw a quiet **Strip separator** along its top edge in the pane rule colour and width, or turn the seeker itself into that boundary with **Seeker as edge**, which holds **Inline progress** on while it is active. **Seeker only** is a separate switch that reduces the whole footer to one square accent bar, filling the strip on all four sides; its height comes from the existing **Seeker height** row, moved directly under the switch and extended from 3px to 25px, so the same rung edits both arrangements. It takes precedence over the separator, top gap and seeker edge visually while leaving every stored choice underneath untouched. Inline progress puts `elapsed | seek | total` on one row so the strip gives back the clock's empty space, and a taller seeker gets a taller strip so the title keeps its room. **Now playing bar** hides the whole footer — title, seeker and transport — so the views, album view included, can use the full height; `Alt` + `P` toggles the same setting. **Seeker only** pairs with it as `Alt` + `Shift` + `P`:
+shift picks the smaller form of the same bar, the way it does for the size keys. Karaoke starts barless regardless of it and has its own `Alt` + `P` state for the session. **Strip top gap** sets the air above the title from 0 to 24px, starting tight at 2px; the strip grows with it while the title and transport stay put. **Time size** simply picks Small or Regular. All are in Now playing.
 - **Keyboard style** — choose what letter keys do: `Find` jumps to a matching row as you type (the default), `Vim` uses `j/k/h/l/g/G` to navigate, and `Off` leaves letters inert while arrows still work. During a find, `Space` adds a word to the search instead of toggling playback. Typed letters, transport replies and MPD errors all share one position and size — **Notice position** under General puts them above the now-playing strip or in the middle of the tracks pane, and **Notice size** sets their text size together. In the tracks pane a number jumps to that track.
 - **Quiet track numbers** — the tracks pane writes `01.` or `01 -` before each title, and can hold the number back in the same muted ink as the durations.
 - **Lyrics** — embedded lyrics, a `.lrc`/`.txt` beside the track, or the shared `~/.lyrics` cache, read before anything is fetched; synced lyrics highlight the playing line, and can follow it. The words appear in karaoke or beside album view's titles, with one size, header and highlight choice under **Karaoke view**.
@@ -114,6 +115,7 @@ then a one-liner around whichever of the three you prefer.
 | `Alt` + `K` | Karaoke view (toggle) |
 | `Alt` + `A` | Album view (toggle) |
 | `Alt` + `P` | Now playing bar (toggle; karaoke starts without it) |
+| `Alt` + `Shift` + `P` | Seeker only (toggle; the bar becomes one seek bar) |
 | `Alt` + `C` | Cycle the cover for the current view |
 | `Alt` + `O` | Karaoke background opacity |
 | `Alt` + `=` / `-` | Text size for the current view |
@@ -172,8 +174,13 @@ track changes. The lyrics beside album view's titles pause and resume the same
 way on a wheel scroll, and a timed line click seeks there too; the list keys
 still drive the record.
 
-In the key reference: it lists the browser keys and how to reach each screen;
-`j` / `k`, the arrows, `PgUp` / `PgDn`, `Home` / `End` and `Space` scroll it,
+In the key reference: it lists the browser keys and how to reach each screen,
+cut into the same topics as the settings card — General, Now playing, Artwork,
+Lyrics, Library view, Album view and Karaoke view — each key sitting under the
+topic whose settings it belongs to. A row of chips over the sheet filters it to
+one topic, and `←` / `→` (or `h` / `l`) walk those chips, wrapping past **All**;
+the sheet reopens on **All** at the top, since a filter is a look-up rather than
+a preference. `j` / `k`, `PgUp` / `PgDn`, `Home` / `End` and `Space` scroll it,
 and `Esc`, `Q` or `?` closes it.
 
 In the tag editor: `Enter`, the **Save** button and **Close** all do the same

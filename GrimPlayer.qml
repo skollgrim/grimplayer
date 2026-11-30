@@ -1958,9 +1958,10 @@ Item {
     }
 
     // A cheat sheet is read from the top: a sheet left scrolled at the bottom
-    // from last time would open on the tail of the list.
+    // from last time would open on the tail of the list, and a topic filter left
+    // on from the last look-up would hide everything else.
     onHelpOpenChanged: {
-        if (root.helpOpen) helpView.scrollToEdge(0)
+        if (root.helpOpen) helpView.reset()
     }
 
     function formatTime(seconds) {
@@ -3092,9 +3093,11 @@ Item {
                 // The Alt screen keys, handled before the modal branches so they
                 // work from inside the settings card or the key reference as well
                 // as from the browser: Alt+S toggles the card, Alt+T opens the tag
-                // editor, Alt+K toggles karaoke, Alt+A toggles album view, and
-                // Alt+P hides or shows the now-playing bar. Alt+C and Alt+O, and
-                // the size keys, act on the view that is showing: the cover's
+                // editor, Alt+K toggles karaoke, Alt+A toggles album view, Alt+P
+                // hides or shows the now-playing bar and Alt+Shift+P reduces it to
+                // the seeker -- shift picking the smaller form of the same thing,
+                // the way it does for the size keys. Alt+C and Alt+O, and the
+                // size keys, act on the view that is showing: the cover's
                 // placement, the karaoke background's opacity, and the text or
                 // artwork size.
                 // The tag editor is the exception -- it disables this catcher and
@@ -3105,7 +3108,8 @@ Item {
                 if (alt && (event.key === Qt.Key_S || event.key === Qt.Key_T
                             || event.key === Qt.Key_K || event.key === Qt.Key_A
                             || event.key === Qt.Key_C || event.key === Qt.Key_O
-                            || event.key === Qt.Key_P || sizeUp || sizeDown)) {
+                            || event.key === Qt.Key_P
+                            || sizeUp || sizeDown)) {
                     if (event.key === Qt.Key_S) {
                         root.toggleSettings()
                     } else if (event.key === Qt.Key_T) {
@@ -3121,7 +3125,10 @@ Item {
                     } else if (event.key === Qt.Key_O) {
                         root.cycleCoverOpacity()
                     } else if (event.key === Qt.Key_P) {
-                        root.toggleNowPlayingBar()
+                        // Shift picks the smaller bar: Alt+P shows or hides the
+                        // footer, Alt+Shift+P leaves just the seeker.
+                        if (shift) root.toggleSeekerOnly()
+                        else root.toggleNowPlayingBar()
                     } else if (sizeUp) {
                         // Shift turns the same key from text size into cover
                         // size; the two axes otherwise share a key and a nudge
@@ -3145,6 +3152,17 @@ Item {
                     case Qt.Key_Q:
                     case Qt.Key_Question:
                         if (!alt) root.helpOpen = false
+                        break
+                    // Left/right (or h/l) walk the topic chips: All, then each
+                    // group in turn, wrapping at the ends. They are the only bare
+                    // keys the sheet does not need for reading.
+                    case Qt.Key_Left:
+                    case Qt.Key_H:
+                        helpView.stepTag(-1)
+                        break
+                    case Qt.Key_Right:
+                    case Qt.Key_L:
+                        helpView.stepTag(1)
                         break
                     // The sheet is taller than the card, so the panel scrolls it
                     // the way the reader would with the wheel.
@@ -3615,6 +3633,21 @@ Item {
     function toggleNowPlayingBar() {
         if (root.karaokeView) root.karaokeBarVisible = !root.karaokeBarVisible
         else root.cycleSetting("showNowPlayingBar", 1)
+    }
+
+    // Alt+Shift+P: Seeker only. It is a saved switch, so the key cycles it the way
+    // Alt+P cycles the footer rather than flipping a session flag: the reader
+    // who reaches for the key wants the bar that way next time too. A readout
+    // names the state because the result can be a 3px band, which is easy to
+    // miss at the bottom of a dark panel. Karaoke hides the bar, so there the
+    // switch still flips but the readout says why nothing moved on screen.
+    function toggleSeekerOnly() {
+        var e = root.cycleSetting("stripSeekerOnly", 1)
+        if (!e) return
+        var state = root.settingText(e)
+        root.showTransportNotice(root.karaokeView
+            ? "Seeker only: " + state + " — shows in the bar"
+            : "Seeker only: " + state)
     }
 
     // Alt+= / Alt+-: the text size of the view on screen -- the shared word

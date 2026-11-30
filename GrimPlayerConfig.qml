@@ -1242,7 +1242,7 @@ Item {
             key: "stripSeekerOnly",
             section: "nowPlaying",
             label: "Seeker only",
-            hint: "Reduce the now-playing bar to a square seek bar filling the strip at Seeker height; the separator and top gap stand down while it is on",
+            hint: "Reduce the now-playing bar to a square seek bar filling the strip at Seeker height; Alt+Shift+P toggles it, and the separator and top gap stand down while it is on",
             options: [true, false]
         },
         {

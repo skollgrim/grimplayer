@@ -4,8 +4,13 @@ pragma ComponentBehavior: Bound
 // A plain cheat sheet: what keystroke does what, and -- since the settings card
 // and the tag editor are reached from this window rather than the bar -- how to
 // reach those two screens and this one. It is read-only, so it takes no caret:
-// the panel's key handler closes it on Esc, Q or ?, and scrolls it with the
-// arrows, j/k, PgUp/PgDn, Home/End and Space.
+// the panel's key handler closes it on Esc, Q or ?, and scrolls it with j/k,
+// PgUp/PgDn, Home/End and Space.
+//
+// The groups carry the same topic tags as the settings card, in the same order,
+// and a chip row filters to one of them. Left/right walks the chips; the panel
+// forwards those keys rather than reading them here, so a filtered sheet never
+// steals a key from the player behind it.
 //
 // Clicking the scrim closes it, the way the settings card does.
 import QtQuick
@@ -30,6 +35,27 @@ Item {
 
     signal dismissed()
 
+    // Which topic the sheet is filtered to; the empty tag shows every group.
+    // selectTag() is what the chips and the left/right keys call, so a change
+    // always rewinds the sheet -- a filter that left the scroll at the old
+    // position would open a group halfway down.
+    property string activeTag: ""
+
+    readonly property var tags: [
+        { tag: "", name: "All" },
+        { tag: "general", name: "General" },
+        { tag: "nowPlaying", name: "Now playing" },
+        { tag: "artwork", name: "Artwork" },
+        { tag: "lyrics", name: "Lyrics" },
+        { tag: "library", name: "Library view" },
+        { tag: "album", name: "Album view" },
+        { tag: "karaoke", name: "Karaoke view" }
+    ]
+
+    readonly property var visibleSections: root.activeTag === ""
+        ? root.sections
+        : root.sections.filter(function (s) { return s.tag === root.activeTag })
+
     // The panel owns the keyboard while this is up, so it asks these rather than
     // the sheet taking focus and reading keys itself. The step is one row, the
     // page is what a viewport shows; both are what the mouse wheel would move.
@@ -46,68 +72,77 @@ Item {
             ? Math.max(0, helpFlick.contentHeight - helpFlick.height) : 0
     }
 
-    // One block per kind of thing a key does. The key itself sits in a fixed
-    // column on the left so the actions line up; the text follows.
+    function selectTag(tag) {
+        root.activeTag = tag
+        helpFlick.contentY = 0
+    }
+
+    // Reopening the sheet starts from the whole reference, top of the list: the
+    // filter chosen last time is not a preference, it is a look-up.
+    function reset() {
+        root.selectTag("")
+    }
+
+    // Left/right over the chips, wrapping past All into the last topic.
+    function stepTag(delta) {
+        var at = 0
+        for (var i = 0; i < root.tags.length; i++) {
+            if (root.tags[i].tag === root.activeTag) at = i
+        }
+        at = (at + (delta < 0 ? -1 : 1) + root.tags.length) % root.tags.length
+        root.selectTag(root.tags[at].tag)
+    }
+
+    // One block per topic, tagged with the same section tag the settings card
+    // uses for its tab, so a key is found where its setting lives. The order is
+    // the card's order: General first for the keys that work anywhere, then the
+    // strip, then each surface. The key itself sits in a fixed column on the
+    // left so the actions line up; the text follows.
     readonly property var sections: [
         {
-            title: "Move & browse",
+            tag: "general",
+            title: "General",
             rows: [
-                { keys: "↑ ↓", action: "Change row" },
-                { keys: "← →", action: "Change pane" },
-                { keys: "any letter, digit or -", action: "Jump by typing a name, or a track number in the tracks pane (Find style); Space adds a word to the find" }
+                { keys: "Alt + S", action: "Settings" },
+                { keys: "Alt + T", action: "Tag editor — edit the selection's tags and cover" },
+                { keys: "?", action: "This key reference" },
+                { keys: "Esc", action: "Close a screen" },
+                { keys: "Alt + =  -", action: "Text size for the view on screen" },
+                { keys: "j   k", action: "Change row (Keyboard style: Vim)" },
+                { keys: "h   l", action: "Change pane (Keyboard style: Vim)" },
+                { keys: "g   G", action: "First / last row (Keyboard style: Vim)" },
+                { keys: "Shift + h  l", action: "Seek ∓ 5 s (Keyboard style: Vim)" }
             ]
         },
         {
-            title: "Vim style",
+            tag: "nowPlaying",
+            title: "Now playing",
             rows: [
-                { keys: "j   k", action: "Change row (when Keyboard style is Vim)" },
-                { keys: "h   l", action: "Change pane (when Keyboard style is Vim)" },
-                { keys: "g   G", action: "First / last row (when Keyboard style is Vim)" },
-                { keys: "Shift + h  l", action: "Seek ∓ 5 s (when Keyboard style is Vim)" }
-            ]
-        },
-        {
-            title: "Play",
-            rows: [
-                { keys: "Enter", action: "Play the artist, album or track under the caret" },
                 { keys: "Space", action: "Play / pause (adds a word to an active find)" },
+                { keys: "Enter", action: "Play the artist, album or track under the caret" },
                 { keys: "Ctrl + ← →", action: "Previous / next track" },
                 { keys: "Ctrl + ↑ ↓", action: "Volume − / + 5%" },
                 { keys: "Ctrl + M", action: "Mute / unmute" },
                 { keys: "Ctrl + S", action: "Shuffle: off, album, artist, library" },
                 { keys: "Ctrl + R", action: "Repeat: off, album, song" },
-                { keys: "Shift + ← →", action: "Seek ∓ 5 s" }
-            ]
-        },
-        {
-            title: "Mode badges",
-            rows: [
+                { keys: "Shift + ← →", action: "Seek ∓ 5 s" },
                 { keys: "Alb  Art  Lib", action: "Shuffle pool: album, artist, whole library" },
-                { keys: "A   S", action: "Repeat: album, song" }
-            ]
-        },
-        {
-            title: "Screens",
-            rows: [
-                { keys: "Alt + S", action: "Settings" },
-                { keys: "Alt + T", action: "Tag editor — edit the selection's tags and cover" },
-                { keys: "Alt + K", action: "Karaoke — toggle the lyrics-only view in the player" },
-                { keys: "Alt + A", action: "Album view — the playing album's titles and cover" },
+                { keys: "A   S", action: "Repeat: album, song" },
                 { keys: "Alt + P", action: "Now playing bar — toggle the footer; karaoke starts without it" },
-                { keys: "Alt + K  A", action: "Each view works from the other" }
+                { keys: "Alt + Shift + P", action: "Seeker only — reduce the bar to one seek bar" }
             ]
         },
         {
-            title: "Cover & size",
+            tag: "artwork",
+            title: "Artwork",
             rows: [
                 { keys: "Alt + C", action: "Cycle the cover for the current view" },
-                { keys: "Alt + O", action: "Karaoke background opacity" },
-                { keys: "Alt + =  -", action: "Text size for the current view" },
                 { keys: "Alt + Shift + +  -", action: "Cover size in the current view" }
             ]
         },
         {
-            title: "Karaoke",
+            tag: "lyrics",
+            title: "Lyrics",
             rows: [
                 { keys: "j   k / ↑ ↓", action: "Scroll a line" },
                 { keys: "PgUp  PgDn", action: "Scroll a page" },
@@ -116,19 +151,36 @@ Item {
             ]
         },
         {
+            tag: "library",
+            title: "Library view",
+            rows: [
+                { keys: "↑ ↓", action: "Change row" },
+                { keys: "← →", action: "Change pane" },
+                { keys: "Enter", action: "Play the artist, album or track under the caret" },
+                { keys: "any letter, digit or -", action: "Jump by typing a name, or a track number in the tracks pane (Find style); Space adds a word to the find" },
+                { keys: "Click", action: "Select a row" },
+                { keys: "Right-click", action: "Open the row's folder, or its file selected" }
+            ]
+        },
+        {
+            tag: "album",
             title: "Album view",
             rows: [
+                { keys: "Alt + A", action: "Album view — the playing album's titles and cover" },
                 { keys: "↑ ↓ / j   k", action: "Change track" },
                 { keys: "Enter", action: "Play the track under the caret" },
                 { keys: "any letter, digit or -", action: "Jump by typing a track name or number" },
+                { keys: "Click", action: "Play the track" },
                 { keys: "Esc", action: "Back to the browser" }
             ]
         },
         {
-            title: "Mouse",
+            tag: "karaoke",
+            title: "Karaoke view",
             rows: [
-                { keys: "Click", action: "Select a row; in album view, play it" },
-                { keys: "Right-click", action: "Open the row's folder, or its file selected" }
+                { keys: "Alt + K", action: "Karaoke — toggle the lyrics-only view in the player" },
+                { keys: "Alt + O", action: "Background cover opacity" },
+                { keys: "Alt + P", action: "Now playing bar — off by default in karaoke" }
             ]
         }
     ]
@@ -168,10 +220,61 @@ Item {
                 font.letterSpacing: 0.6
             }
 
+            // The same pills the settings card uses for its tabs, over the same
+            // names: the two screens are read together, so a topic should not be
+            // called one thing on the card and another here. All is the default,
+            // and a Flow keeps every pill at its natural width when the panel is
+            // narrow or the scale is large.
+            Flow {
+                id: tagFlow
+                Layout.fillWidth: true
+                Layout.topMargin: Math.round(10 * root.uiScale)
+                Layout.preferredHeight: childrenRect.height
+                spacing: Math.round(6 * root.uiScale)
+
+                Repeater {
+                    model: root.tags
+
+                    delegate: Rectangle {
+                        id: chip
+                        required property var modelData
+                        height: Math.round(26 * root.uiScale)
+                        width: chipText.implicitWidth + Math.round(12 * root.uiScale)
+                        radius: Math.round(5 * root.uiScale)
+                        color: root.activeTag === chip.modelData.tag
+                            ? Util.alpha(root.colAccent, 0.18)
+                            : (chipMouse.containsMouse
+                                ? Util.alpha(root.colForeground, 0.05) : "transparent")
+                        border.width: root.activeTag === chip.modelData.tag ? 0 : 1
+                        border.color: Util.alpha(root.colForeground, 0.12)
+
+                        MouseArea {
+                            id: chipMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.selectTag(chip.modelData.tag)
+                        }
+
+                        Text {
+                            id: chipText
+                            anchors.centerIn: parent
+                            text: chip.modelData.name
+                            textFormat: Text.PlainText
+                            color: root.activeTag === chip.modelData.tag
+                                ? root.colForeground : root.colMuted
+                            font.pixelSize: Math.round(root.themeFont.bodySmall * root.uiScale)
+                            font.weight: root.activeTag === chip.modelData.tag
+                                ? Font.DemiBold : Font.Normal
+                        }
+                    }
+                }
+            }
+
             Rectangle {
                 Layout.fillWidth: true
-                Layout.topMargin: Math.round(12 * root.uiScale)
-                Layout.bottomMargin: Math.round(12 * root.uiScale)
+                Layout.topMargin: Math.round(10 * root.uiScale)
+                Layout.bottomMargin: Math.round(10 * root.uiScale)
                 Layout.preferredHeight: 1
                 color: Util.alpha(root.colForeground, 0.08)
             }
@@ -191,7 +294,7 @@ Item {
                     spacing: 0
 
                     Repeater {
-                        model: root.sections
+                        model: root.visibleSections
 
                         delegate: ColumnLayout {
                             id: section
@@ -220,7 +323,13 @@ Item {
                                     id: row
                                     required property var modelData
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: Math.round(30 * root.uiScale)
+                                    // A long action -- the typeahead line names two
+                                    // panes and a find mode -- wraps instead of
+                                    // eliding, so the row grows rather than losing
+                                    // the half that explains it. 30 remains the
+                                    // height of the one-line majority.
+                                    Layout.preferredHeight: Math.max(
+                                        Math.round(30 * root.uiScale), actionText.implicitHeight)
                                     spacing: Math.round(12 * root.uiScale)
 
                                     Text {
@@ -234,12 +343,13 @@ Item {
                                     }
 
                                     Text {
+                                        id: actionText
                                         Layout.fillWidth: true
                                         text: row.modelData.action
                                         textFormat: Text.PlainText
                                         color: root.colForeground
                                         font.pixelSize: Math.round(root.themeFont.body * root.uiScale)
-                                        elide: Text.ElideRight
+                                        wrapMode: Text.WordWrap
                                     }
                                 }
                             }
@@ -257,7 +367,7 @@ Item {
             }
 
             Text {
-                text: "j / k scroll · Esc / Q closes"
+                text: "← / → topic · j / k scroll · Esc / Q closes"
                 textFormat: Text.PlainText
                 color: root.colMuted
                 font.pixelSize: Math.round(root.themeFont.caption * root.uiScale)
