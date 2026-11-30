@@ -1457,17 +1457,17 @@ Item {
         // They are not browser panes or a second lyric view, so they get a tab of
         // their own rather than sitting among the list and cover settings.
         {
-            key: "albumInfoTitle",
-            section: "album",
-            label: "Show album",
-            hint: "Write the record's name in album view's caption",
-            options: [true, false],
-        },
-        {
             key: "albumInfoArtist",
             section: "album",
             label: "Show artist",
-            hint: "Write the record's artist in album view's caption, whether or not the album is named",
+            hint: "Lead album view's caption with the record's artist; without one the album name takes that line",
+            options: [true, false],
+        },
+        {
+            key: "albumInfoTitle",
+            section: "album",
+            label: "Show album",
+            hint: "Write the record's name under its artist in album view's caption, or lead with it when no artist is shown",
             options: [true, false],
         },
         {
@@ -1632,17 +1632,17 @@ Item {
         // words come first, each with its own switch, so they read as one group
         // rather than as details of the text settings below.
         {
-            key: "karaokeInfoTitle",
-            section: "karaoke",
-            label: "Show track title",
-            hint: "Write the playing track's title above the karaoke words and above the lyrics sharing album view",
-            options: [true, false],
-        },
-        {
             key: "karaokeInfoArtist",
             section: "karaoke",
             label: "Show artist",
-            hint: "Write the playing track's artist above the karaoke words and above the lyrics sharing album view",
+            hint: "Lead the header above the karaoke words and above the lyrics sharing album view with the track's artist",
+            options: [true, false],
+        },
+        {
+            key: "karaokeInfoTitle",
+            section: "karaoke",
+            label: "Show track title",
+            hint: "Write the playing track's title under its artist above the karaoke words and above the lyrics sharing album view, or lead with it when no artist is shown",
             options: [true, false],
         },
         {

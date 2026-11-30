@@ -136,6 +136,15 @@ function cacheStems(home, artist, title) {
     return stems
 }
 
+// Whether a `currentsong` event names a different file from the one whose
+// words are already loaded. MPD rebuilds the current-song map on play and
+// pause as well as on a track change, so the caller must not treat every
+// event as a new track: reloading clears the words and resets the scroll,
+// which read as karaoke jumping to the top when a paused reader pressed Space.
+function fileChanged(loaded, current) {
+    return asText(loaded) !== asText(current)
+}
+
 // The path a sidecar .lrc/.txt would sit at: the track beside the library,
 // without its extension.
 function localStem(musicDir, rel) {
@@ -167,6 +176,7 @@ if (typeof module !== "undefined" && module.exports) {
         scrollEdge: scrollEdge,
         safeName: safeName,
         cacheStems: cacheStems,
+        fileChanged: fileChanged,
         localStem: localStem,
         helperArgs: helperArgs
     }

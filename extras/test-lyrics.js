@@ -239,6 +239,25 @@ check("helperArgs: missing values become empty strings", () => {
         "--album", "", "--duration", ""])
 })
 
+// ---- file identity for a reload ----
+
+check("fileChanged: play/pause on the same track is not a new file", () => {
+    assert.equal(Lyrics.fileChanged("Band/Album/01.flac", "Band/Album/01.flac"), false)
+})
+
+check("fileChanged: a different track needs a reload", () => {
+    assert.equal(Lyrics.fileChanged("Band/Album/01.flac", "Band/Album/02.flac"), true)
+})
+
+check("fileChanged: nothing loaded yet takes whatever is playing", () => {
+    assert.equal(Lyrics.fileChanged("", "Band/Album/01.flac"), true)
+})
+
+check("fileChanged: undefined and null read as empty", () => {
+    assert.equal(Lyrics.fileChanged(undefined, null), false)
+    assert.equal(Lyrics.fileChanged(null, ""), false)
+})
+
 if (failed > 0) {
     console.log("\n" + failed + " failed")
     process.exit(1)

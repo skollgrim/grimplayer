@@ -19,6 +19,7 @@ import qs.Commons
 import "Palette.js" as Palette
 import "PaletteSync.js" as PaletteSync
 import "Lyrics.js" as Lyrics
+import "Credits.js" as Credits
 import "Layout.js" as LayoutMath
 import "Paths.js" as Paths
 
@@ -1346,17 +1347,28 @@ Item {
     // scanned still gets a length; zero means there is nothing to write.
     readonly property string lyricsTrackDuration: root.duration > 0
         ? root.formatTime(root.duration) : ""
-    readonly property bool lyricsHeaderTitleVisible: prefs.karaokeInfoTitle
-    readonly property bool lyricsHeaderArtistVisible: prefs.karaokeInfoArtist
-        && root.lyricsTrackArtist !== ""
-    readonly property bool lyricsHeaderAlbumVisible: prefs.karaokeInfoAlbum
-        && root.lyricsTrackAlbum !== ""
-    readonly property bool lyricsHeaderDurationVisible: prefs.karaokeInfoDuration
-        && root.lyricsTrackDuration !== ""
+    // The header is a name and one credit line, the way album view's caption
+    // is: the artist leads and the title, album and length are cited under it.
+    // Credits.compose also lets the title take the heading when no artist is
+    // shown, and keeps the "Lyrics" fallback for a surface opened before
+    // anything is playing.
+    readonly property var lyricsPlate: Credits.compose(
+        { text: root.lyricsTrackArtist, shown: prefs.karaokeInfoArtist },
+        { text: root.lyricsTrackTitle, shown: prefs.karaokeInfoTitle },
+        [
+            { text: root.lyricsTrackAlbum, shown: prefs.karaokeInfoAlbum },
+            { text: root.lyricsTrackDuration, shown: prefs.karaokeInfoDuration }
+        ])
+    readonly property string lyricsHeadingText: root.lyricsPlate.heading !== ""
+        ? root.lyricsPlate.heading
+        : prefs.karaokeInfoTitle ? "Lyrics" : ""
+    readonly property bool lyricsMetaVisible: root.lyricsPlate.metaVisible
+    readonly property string lyricsMetaText: root.lyricsPlate.meta
 
     // Both headers borrow album view's detail look: the same style, the same
-    // muted rows and the same short gap above the words. Their pixel sizes are
-    // separate now, so karaoke can be read at its own distance.
+    // inked heading and muted credit line, and the same short gap above the
+    // words. Their pixel sizes are separate now, so karaoke can be read at its
+    // own distance.
     readonly property var lyricsDetailStyle: prefs.albumDetailStyle
     readonly property bool lyricsDetailLabel: root.lyricsDetailStyle === "label"
         || root.lyricsDetailStyle === "heading"
@@ -1889,10 +1901,15 @@ Item {
         function onCurrentChanged() {
             root.reanchor()
             if (root.albumView) root.syncAlbumView()
-            if (root.lyricsSurfaceActive) {
-                var f = root.mpd && root.mpd.current ? root.mpd.current.file : ""
-                root.loadLyricsFor(f)
-            }
+            if (!root.lyricsSurfaceActive) return
+            var f = root.mpd && root.mpd.current ? root.mpd.current.file : ""
+            // `current` is a plain map rebuilt from every `currentsong`, so this
+            // signal also fires on play and pause for the same track (see the
+            // same note in CoverArt's refresh). Reloading the words there cleared
+            // them and reset the scroll to the top, so pausing karaoke jumped
+            // away from the line being read. Only a new file needs a lookup.
+            if (!Lyrics.fileChanged(root.lyricsFileKey, f)) return
+            root.loadLyricsFor(f)
         }
         // A database event rebuilds and re-sorts the tree, so an index that was in
         // range a moment ago can point past the end. Clamp it here rather than
@@ -2232,13 +2249,16 @@ Item {
                                     (root.lyricsDetailHeading ? 4 : 2) * prefs.uiScale)
 
                                 Text {
-                                    objectName: "lyricsDetailTitle"
+                                    objectName: "lyricsDetailHeading"
                                     width: parent.width
-                                    visible: root.lyricsHeaderTitleVisible
-                                    text: root.lyricsTrackTitle !== "" ? root.lyricsTrackTitle : "Lyrics"
+                                    visible: root.lyricsHeadingText !== ""
+                                    text: root.lyricsHeadingText
                                     textFormat: Text.PlainText
                                     horizontalAlignment: root.lyricsTextAlign
-                                    color: theme.muted
+                                    color: root.lyricsDetailHeading
+                                        || root.lyricsDetailLabel
+                                        ? theme.foreground : theme.muted
+                                    opacity: root.lyricsDetailLabel ? 0.92 : 1.0
                                     font.family: root.themeFont.family
                                     font.features: { "zero": 1 }
                                     font.pixelSize: root.lyricsDetailTitleFont
@@ -2249,54 +2269,13 @@ Item {
                                     elide: Text.ElideRight
                                 }
 
+                                // The title, album and length are one credit
+                                // line under the artist, not a stack of rows.
                                 Text {
-                                    objectName: "lyricsDetailArtist"
+                                    objectName: "lyricsDetailMeta"
                                     width: parent.width
-                                    text: root.lyricsTrackArtist
-                                    visible: root.lyricsHeaderArtistVisible
-                                    textFormat: Text.PlainText
-                                    horizontalAlignment: root.lyricsTextAlign
-                                    color: theme.muted
-                                    opacity: root.lyricsDetailHeading ? 0.9
-                                        : root.lyricsDetailLabel ? 0.85 : 0.75
-                                    font.family: root.themeFont.family
-                                    font.features: { "zero": 1 }
-                                    font.pixelSize: root.lyricsDetailRowFont
-                                    font.weight: root.lyricsDetailHeading
-                                        || root.lyricsDetailLabel ? Font.Medium : Font.Normal
-                                    font.letterSpacing: root.lyricsDetailHeading ? 0.2
-                                        : root.lyricsDetailLabel ? 0.4 : 0.6
-                                    elide: Text.ElideRight
-                                }
-
-                                Text {
-                                    objectName: "lyricsDetailAlbum"
-                                    width: parent.width
-                                    text: root.lyricsTrackAlbum
-                                    visible: root.lyricsHeaderAlbumVisible
-                                    textFormat: Text.PlainText
-                                    horizontalAlignment: root.lyricsTextAlign
-                                    color: theme.muted
-                                    opacity: root.lyricsDetailHeading ? 0.9
-                                        : root.lyricsDetailLabel ? 0.85 : 0.75
-                                    font.family: root.themeFont.family
-                                    font.features: { "zero": 1 }
-                                    font.pixelSize: root.lyricsDetailRowFont
-                                    font.weight: root.lyricsDetailHeading
-                                        || root.lyricsDetailLabel ? Font.Medium : Font.Normal
-                                    font.letterSpacing: root.lyricsDetailHeading ? 0.2
-                                        : root.lyricsDetailLabel ? 0.4 : 0.6
-                                    elide: Text.ElideRight
-                                }
-
-                                // The track's own length follows its switch on
-                                // either surface. It is another detail row, not
-                                // part of the strip's clock.
-                                Text {
-                                    objectName: "lyricsDetailDuration"
-                                    width: parent.width
-                                    text: root.lyricsTrackDuration
-                                    visible: root.lyricsHeaderDurationVisible
+                                    text: root.lyricsMetaText
+                                    visible: root.lyricsMetaVisible
                                     textFormat: Text.PlainText
                                     horizontalAlignment: root.lyricsTextAlign
                                     color: theme.muted

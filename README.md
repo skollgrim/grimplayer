@@ -343,7 +343,7 @@ how long a manual scroll holds before following resumes, the global sync offset
 and click-to-seek. **Karaoke view** holds the choices the words themselves
 inherit wherever they appear: **Highlight** — marking the current line, with
 scrolling as a secondary value of that setting — text size as an offset from the
-theme, alignment, the header switches **Show track title**, **Show artist**,
+theme, alignment, the header switches **Show artist**, **Show track title**,
 **Show album** and **Show track length**, and karaoke's cover placement — beside
 the lyrics, behind them as a low-opacity background, or nowhere — with the
 background's own size and opacity. Those word settings also dress the lyrics
@@ -379,13 +379,14 @@ use the same offset without that boost. The current line is marked by default �
 **Highlight** chooses whether it is followed, marked in place, or not marked at
 all. The track
 header sits directly above the words as one centred block, the way album details
-sit above the titles, rather than being pinned high in the pane; **Show track
-title**, **Show artist**, **Show album** and **Show track length** each write
-their piece onto that line, so any one can stand alone. The rows borrow
-**Detail style** from Album view, so karaoke's heading has the same small muted
-look as the record's caption instead of a larger, foreground one, while **Info
-text size** under Karaoke view sets their pixel size on its own slider, resting at
-12px. A set too
+sit above the titles, rather than being pinned high in the pane. **Show artist**
+leads it, and **Show track title**, **Show album** and **Show track length**
+are one credit line under the artist — `title · album · length` — so any switch
+can stand alone and a missing piece drops out without leaving a separator; with
+no artist shown, the track title takes the heading. The rows borrow
+**Detail style** from Album view, so karaoke's heading takes the same ink as the
+record's caption while the credit line stays muted, and **Info text size** under
+Karaoke view sets their pixel size on its own slider, resting at 12px. A set too
 long to fit puts the header at the top and scrolls the words beneath it. The **Cover** setting puts a
 full-size cover to the right of the lyrics, matching the artwork pane at full
 size, which shifts the text left into the room that leaves; in **Background** it
@@ -424,19 +425,22 @@ straight to karaoke. `Alt` + `P` hides
 the now-playing bar here too, giving the record the whole panel. Clicking a title
 plays it at once, rather than selecting it and waiting for `Enter`. Nothing
 playing leaves the current selection in place, so the view still has an album to
-show. The record's caption follows karaoke's lead: **Show album** writes the
-record's name, **Show artist** its artist, **Show year** its release year and
-**Show album length** its total playing time — four separate switches under
-**Album view**, so any one can stand alone and a year no longer has to arrive
-with the artist. **Detail style** picks a muted sleeve label, a
+show. The record's caption is two lines. **Show artist** writes the artist as
+the heading, taking the panel's ink under **Detail style**'s label and heading
+looks while the sleeve-label style leaves it muted; without an artist the album
+name takes that line. **Show album**, **Show year** and **Show album length**
+are one credit line under it — `album · year · length`, cited in that order —
+rather than three rows, so any switch can stand alone and a missing piece drops
+out without leaving a separator. **Detail style** picks a muted sleeve label, a
 heavier label or a small heading — the default — and **Detail size** sets the
 type in pixels from 6px up, resting at 12px; unlike the old combined row, size
 and weight no longer move together. The style row also dresses karaoke's header,
 so the two surfaces read the same way; their sizes are separate, with karaoke's
 own **Info text size** slider under Karaoke view. Both ask the theme font for its
 slashed zero, keeping JetBrains Mono's letterforms without the dot inside `0`. The caption follows **Track alignment** and
-sits immediately above the first title: the two are centred as one block, so the
-gap does not grow with the length of the album. `Up next text` now sizes only the
+sits just above the first title: the two are centred as one block, with a little
+more air below the credit line than between the two, so the gap does not grow
+with the length of the album. `Up next text` now sizes only the
 *Up next* label and the MPD status line, resting at `+4 px`. The same tab's
 `Track title size` and `Track spacing` set the type size and the gap between
 titles for album view alone, so the browser's `Rows` no longer changes them;

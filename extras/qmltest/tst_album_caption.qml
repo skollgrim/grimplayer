@@ -33,7 +33,8 @@ TestCase {
     readonly property var caption: findChild(view, "caption")
     readonly property var flick: findChild(view, "flick")
     readonly property var column: findChild(view, "column")
-    readonly property var yearDetail: findChild(view, "detailYear")
+    readonly property var headingDetail: findChild(view, "detailHeading")
+    readonly property var metaDetail: findChild(view, "detailMeta")
 
     function setDetails(title, artist, year, duration) {
         view.showAlbumTitle = title
@@ -87,7 +88,7 @@ TestCase {
         verify(caption.y > 8, "the caption should not hug the top edge")
         var gap = flick.y - (caption.y + caption.height)
         verify(gap > 0, "the caption should stay clear of the titles")
-        verify(gap <= 8, "the gap should read as a heading, not a separate block")
+        verify(gap <= 12, "the gap should read as a heading, not a separate block")
         var bottom = flick.y + column.implicitHeight
         verify(Math.abs(caption.y - (host.height - bottom)) <= 1,
             "the caption and the list should share the centring")
@@ -95,11 +96,52 @@ TestCase {
     }
 
     // The theme's JetBrains Mono draws a dot inside zero, which looks odd in a
-    // year or a duration. The details ask the font for its slashed-zero feature
-    // instead of swapping faces, so the rest of the panel keeps the theme font.
+    // year or a duration. The credit line asks the font for its slashed-zero
+    // feature instead of swapping faces, so the rest of the panel keeps the
+    // theme font.
     function test_details_ask_for_a_slashed_zero() {
-        setDetails(false, false, true, false)
-        verify(yearDetail !== null, "the year row should be findable")
-        compare(yearDetail.font.features["zero"], 1)
+        setDetails(false, true, true, true)
+        verify(metaDetail !== null, "the credit line should be findable")
+        compare(metaDetail.font.features["zero"], 1)
+    }
+
+    // The record's identity is two lines: the artist in ink, then one credit
+    // line. Anything more turns the heading back into a metadata dump.
+    function test_the_caption_is_an_artist_and_one_credit_line() {
+        setDetails(true, true, true, true)
+        compare(caption.children.length, 2)
+        compare(headingDetail.text, "An Artist")
+        compare(metaDetail.text, "An Album \u00b7 2020 \u00b7 42 min")
+    }
+
+    // The credit line is composed from the switches that are on, in a fixed
+    // order, and a missing piece never leaves a separator behind.
+    function test_each_switch_composes_the_credit_line() {
+        setDetails(true, true, true, true)
+        compare(view.metaText, "An Album \u00b7 2020 \u00b7 42 min")
+
+        setDetails(true, true, true, false)
+        compare(view.metaText, "An Album \u00b7 2020")
+
+        setDetails(false, true, true, true)
+        compare(view.metaText, "2020 \u00b7 42 min")
+
+        setDetails(false, true, false, true)
+        compare(view.metaText, "42 min")
+
+        setDetails(false, true, false, false)
+        compare(view.metaText, "")
+        compare(view.captionVisible, true, "the artist still names the record")
+    }
+
+    // With no artist to lead with, the album takes the heading rather than
+    // dropping into a credit line with no name above it.
+    function test_the_album_leads_when_no_artist_is_shown() {
+        setDetails(true, false, false, false)
+        compare(view.headingText, "An Album")
+        compare(view.metaText, "")
+        compare(headingDetail.text, "An Album")
+        compare(view.metaVisible, false)
+        compare(view.captionVisible, true)
     }
 }

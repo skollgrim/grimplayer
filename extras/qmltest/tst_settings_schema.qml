@@ -501,9 +501,9 @@ TestCase {
     // side effects of the shared Up next text size. The caption always follows the
     // titles, so alignment is not a choice at all.
     function test_album_details_are_independent_entries() {
-        var rows = ["albumInfoTitle", "albumInfoArtist", "albumInfoYear",
+        var rows = ["albumInfoArtist", "albumInfoTitle", "albumInfoYear",
             "albumInfoDuration"]
-        var labels = ["Show album", "Show artist", "Show year",
+        var labels = ["Show artist", "Show album", "Show year",
             "Show album length"]
         for (var i = 0; i < rows.length; i++) {
             var e = entryFor(rows[i])
@@ -515,6 +515,10 @@ TestCase {
             verify(e.dependsOn === undefined, rows[i] + " must stay top-level")
         }
         verify(entryFor("albumInfo") === null, "the combined cycle should be gone")
+        // The artist leads the caption, so its switch leads the group.
+        verify(config.visibleEntries.indexOf(entryFor("albumInfoArtist"))
+            < config.visibleEntries.indexOf(entryFor("albumInfoTitle")),
+            "the artist should be offered before the album")
 
         compare(config.codeDefaults.albumInfoTitle, true)
         compare(config.codeDefaults.albumInfoArtist, true)
@@ -856,9 +860,9 @@ TestCase {
     // matching karaoke switch is absent; an explicit switch, from either surface,
     // wins over a stale combined value however the two arrive.
     function test_track_headers_are_independent_switches() {
-        var rows = ["karaokeInfoTitle", "karaokeInfoArtist", "karaokeInfoAlbum",
+        var rows = ["karaokeInfoArtist", "karaokeInfoTitle", "karaokeInfoAlbum",
             "karaokeInfoDuration"]
-        var expected = ["Show track title", "Show artist", "Show album", "Show track length"]
+        var expected = ["Show artist", "Show track title", "Show album", "Show track length"]
         for (var i = 0; i < rows.length; i++) {
             var e = entryFor(rows[i])
             verify(e !== null, rows[i] + " is missing")
@@ -877,6 +881,9 @@ TestCase {
         verify(config.visibleEntries.indexOf(entryFor("karaokeInfoTitle"))
             < config.visibleEntries.indexOf(entryFor("karaokeFollow")),
             "the header should lead its tab")
+        verify(config.visibleEntries.indexOf(entryFor("karaokeInfoArtist"))
+            < config.visibleEntries.indexOf(entryFor("karaokeInfoTitle")),
+            "the artist should be offered before the track title")
         var plain = ["karaokeFollow", "karaokeFont", "karaokeAlign"]
         for (var p = 0; p < plain.length; p++)
             verify(entryFor(plain[p]).after === undefined, plain[p] + " must not indent")

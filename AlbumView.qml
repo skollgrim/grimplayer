@@ -18,6 +18,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "Scroll.js" as Scroll
 import "Layout.js" as LayoutMath
+import "Credits.js" as Credits
 import qs.Commons
 
 Item {
@@ -116,13 +117,27 @@ Item {
     readonly property int textOffset: root.sideMargin
         - (root.width - root.textWidth) / 2
 
+    // The record's identity is a name and one credit line. The artist leads --
+    // it takes the panel's ink -- and the album, year and length are cited under
+    // it as one muted run, the way a record is credited. If there is no artist
+    // to lead with, the album name takes the heading instead of dropping to the
+    // credit line. Credits.compose owns that composition for karaoke too, so the
+    // two surfaces cannot drift apart.
+    readonly property var plate: Credits.compose(
+        { text: root.albumArtist, shown: root.showArtist },
+        { text: root.albumTitle, shown: root.showAlbumTitle },
+        [
+            { text: root.albumYear, shown: root.showYear },
+            { text: root.albumDuration, shown: root.showDuration }
+        ])
+    readonly property string headingText: root.plate.heading
+    readonly property bool metaVisible: root.plate.metaVisible
+    readonly property string metaText: root.plate.meta
+
     // The caption lives outside the Flickable so it holds still while the titles
     // scroll. It is drawn only while at least one of its switches has something
     // to say; a switched-on piece with no tag behind it stays out of the layout.
-    readonly property bool captionVisible: (root.showAlbumTitle && root.albumTitle !== "")
-        || (root.showArtist && root.albumArtist !== "")
-        || (root.showYear && root.albumYear !== "")
-        || (root.showDuration && root.albumDuration !== "")
+    readonly property bool captionVisible: root.headingText !== "" || root.metaVisible
 
     // Size is an absolute pixel choice, not a theme offset: 12px by default,
     // with a 6px floor. The last row stays a step below the title, but never
@@ -136,7 +151,10 @@ Item {
     // above the first row, and the whole block is centred in the column. Pinning
     // the caption to the top and centring the list on its own left a misleading
     // gap that changed with the length of the album.
-    readonly property int detailGap: Math.round(6 * root.uiScale)
+    // The credit line sits close to the title above it and further from the
+    // first track below, so the two read as one heading for the list rather
+    // than as another row in it.
+    readonly property int detailGap: Math.round(10 * root.uiScale)
     readonly property int blockHeight: (root.captionVisible
         ? caption.height + root.detailGap : 0) + column.implicitHeight
     readonly property int blockTop: LayoutMath.centeredOffset(root.height, root.blockHeight)
@@ -185,10 +203,10 @@ Item {
     }
 
     // The record's identity. The panel supplies each word; this file only draws
-    // them, elided rather than wrapped when the column is narrow. The rows are
-    // independent, so the artist can sit here without the album and the year can
-    // stand alone. It keeps karaoke's header rhythm: close to the top and close
-    // to the list below, following the titles' alignment rather than floating.
+    // them, elided rather than wrapped when the column is narrow. It is two
+    // lines: the artist (or the album when there is no artist) and one credit
+    // line. It keeps karaoke's header rhythm: close to the top and close to the
+    // list below, following the titles' alignment rather than floating.
     Column {
         id: caption
         objectName: "caption"
@@ -201,11 +219,18 @@ Item {
         visible: root.captionVisible
 
         Text {
+            objectName: "detailHeading"
             width: parent.width
-            visible: root.showAlbumTitle && text !== ""
-            text: root.albumTitle
+            visible: root.headingText !== ""
+            text: root.headingText
             textFormat: Text.PlainText
-            color: root.colMuted
+            // The artist names the record first, so it takes the panel's ink;
+            // the style still decides how loud it is. A muted style keeps the
+            // old sleeve-label look, label steps up to the foreground at
+            // Medium, and heading is the foreground at DemiBold.
+            color: root.infoHeading || root.infoLabel
+                ? root.colForeground : root.colMuted
+            opacity: root.infoLabel ? 0.92 : 1.0
             font.family: root.themeFont.family
             // Keep the theme's face but ask it for the slashed zero: JetBrains
             // Mono's resting zero has a dot in the middle, which reads oddly in
@@ -219,43 +244,14 @@ Item {
             elide: Text.ElideRight
         }
 
+        // Album, year and playing time on one line: a record is cited as a
+        // single credit, not as three stacked labels. It is the artist's
+        // subtitle, so it stays muted and one step smaller.
         Text {
+            objectName: "detailMeta"
             width: parent.width
-            visible: root.showArtist && text !== ""
-            text: root.albumArtist
-            textFormat: Text.PlainText
-            color: root.colMuted
-            opacity: root.infoHeading ? 0.9 : root.infoLabel ? 0.85 : 0.75
-            font.family: root.themeFont.family
-            font.features: { "zero": 1 }
-            font.pixelSize: root.infoRowFont
-            font.weight: root.infoHeading ? Font.Medium : Font.Normal
-            font.letterSpacing: root.infoHeading ? 0.2 : root.infoLabel ? 0.4 : 0.6
-            horizontalAlignment: root.textAlignment
-            elide: Text.ElideRight
-        }
-
-        Text {
-            width: parent.width
-            visible: root.showYear && text !== ""
-            objectName: "detailYear"
-            text: root.albumYear
-            textFormat: Text.PlainText
-            color: root.colMuted
-            opacity: root.infoHeading ? 0.9 : root.infoLabel ? 0.85 : 0.75
-            font.family: root.themeFont.family
-            font.features: { "zero": 1 }
-            font.pixelSize: root.infoRowFont
-            font.weight: root.infoHeading ? Font.Medium : Font.Normal
-            font.letterSpacing: root.infoHeading ? 0.2 : root.infoLabel ? 0.4 : 0.6
-            horizontalAlignment: root.textAlignment
-            elide: Text.ElideRight
-        }
-
-        Text {
-            width: parent.width
-            visible: root.showDuration && text !== ""
-            text: root.albumDuration
+            visible: root.metaVisible
+            text: root.metaText
             textFormat: Text.PlainText
             color: root.colMuted
             opacity: root.infoHeading ? 0.9 : root.infoLabel ? 0.85 : 0.75
