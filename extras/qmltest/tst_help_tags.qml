@@ -51,9 +51,25 @@ Item {
             compare(help.tags[0].name, "All")
             var tags = []
             for (var i = 1; i < help.tags.length; i++) tags.push(help.tags[i].tag)
-            compare(tags.length, 7)
+            // The lyric keys ride with Karaoke view now; there is no Lyrics chip.
+            compare(tags.length, 6)
             compare(tags[0], "general")
             compare(tags[tags.length - 1], "karaoke")
+            compare(tags.indexOf("lyrics"), -1)
+        }
+
+        // Merging the lyric keys into Karaoke view must not drop them from the
+        // reference: the line keys still have to be findable under the view they
+        // drive.
+        function test_karaoke_carries_the_lyric_keys() {
+            help.selectTag("karaoke")
+            compare(help.visibleSections.length, 1)
+            var rows = allRows(help.visibleSections)
+            var found = false
+            for (var i = 0; i < rows.length; i++) {
+                if (rows[i].action.indexOf("timed lyric line") >= 0) found = true
+            }
+            verify(found, "Karaoke view lost the lyric line keys")
         }
 
         function test_every_group_has_a_chip_and_a_row() {

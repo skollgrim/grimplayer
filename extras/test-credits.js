@@ -25,13 +25,46 @@ const title = { text: "Bed of Nails", shown: true }
 const year = { text: "1973", shown: true }
 const length = { text: "38 min", shown: true }
 
-// Karaoke's shape: the artist leads and the track title is the first credit,
-// not a second heading. This is the case that read as "Show track title does
-// nothing" when the title was excluded from the line whenever the artist led.
-check("artist leads, title is credited below",
-    Credits.compose(lead, title, [album, length]),
-    { heading: "Håkon Brunborg", meta: "Bed of Nails · Little Weight · 38 min",
-      metaVisible: true })
+// Karaoke names the performance, so the artist and title share the byline and
+// the album and length sit under it. Album view still names the record with
+// the artist alone above the credit line.
+check("artist and title share karaoke's byline",
+    Credits.composeTrack(lead, title, [album, length]),
+    { heading: "Håkon Brunborg \u2013 Bed of Nails",
+      meta: "Little Weight · 38 min", metaVisible: true })
+
+// Either half of the byline can stand alone: a hidden artist lets the title
+// head the line, and a hidden title leaves the artist without a dangling dash.
+check("the title leads karaoke when there is no artist",
+    Credits.composeTrack({ text: "", shown: true }, title, [album, length]),
+    { heading: "Bed of Nails", meta: "Little Weight · 38 min", metaVisible: true })
+
+check("a hidden artist leaves the title alone on the byline",
+    Credits.composeTrack({ text: "Håkon Brunborg", shown: false }, title,
+        [album, length]),
+    { heading: "Bed of Nails", meta: "Little Weight · 38 min", metaVisible: true })
+
+check("a hidden title leaves the artist alone on the byline",
+    Credits.composeTrack(lead, { text: "Bed of Nails", shown: false },
+        [album, length]),
+    { heading: "Håkon Brunborg", meta: "Little Weight · 38 min", metaVisible: true })
+
+check("an empty title leaves no trailing dash",
+    Credits.composeTrack(lead, { text: "", shown: true }, [album, length]),
+    { heading: "Håkon Brunborg", meta: "Little Weight · 38 min", metaVisible: true })
+
+check("the album can stand under a byline with no credits",
+    Credits.composeTrack(lead, title, []),
+    { heading: "Håkon Brunborg \u2013 Bed of Nails", meta: "", metaVisible: false })
+
+check("karaoke without a byline keeps the album as a credit",
+    Credits.composeTrack({ text: "", shown: true }, { text: "", shown: true },
+        [album, length]),
+    { heading: "", meta: "Little Weight · 38 min", metaVisible: true })
+
+check("karaoke with nothing shown is an empty plate",
+    Credits.composeTrack({ text: "", shown: false }, { text: "", shown: false }, []),
+    { heading: "", meta: "", metaVisible: false })
 
 // Album view's shape: the album is the fallback and the year and length follow.
 check("artist leads, album and year are credited below",

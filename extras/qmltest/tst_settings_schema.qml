@@ -100,7 +100,7 @@ TestCase {
     function test_option_types_match_their_property() {
         for (var i = 0; i < config.entries.length; i++) {
             var e = config.entries[i]
-            if (config.isText(e) || config.isAction(e)) continue
+            if (config.isText(e) || config.isAction(e) || config.isMulti(e)) continue
             var current = config.valueFor(e)
             for (var o = 0; o < e.options.length; o++) {
                 compare(typeof e.options[o], typeof current,
@@ -122,6 +122,14 @@ TestCase {
                 compare(value.charAt(0), "/", e.key + " does not rest at an absolute path")
                 continue
             }
+            if (config.isMulti(e)) {
+                verify(Array.isArray(value), e.key + " does not rest at a set")
+                for (var m = 0; m < value.length; m++)
+                    verify(e.options.indexOf(value[m]) >= 0,
+                        e.key + " rests at " + value[m]
+                            + ", which it does not offer")
+                continue
+            }
             verify(e.options.indexOf(value) >= 0,
                 e.key + " rests at " + value
                     + ", which it does not offer")
@@ -141,12 +149,12 @@ TestCase {
     // The tabs promise a home for every setting. Pin both the order and the
     // rows whose place is easiest to drift: the folder and keys in General, the
     // strip in Now playing, the browser in Library view, the info text in
-    // Album view. The words share one tab now; the reading view no longer has
-    // one of its own.
+    // Album view. The words all share the Karaoke view tab now, the behaviour
+    // included, so there is no separate Lyrics tab to fall between.
     function test_tabs_group_settings_by_subject() {
-        var order = ["general", "nowPlaying", "artwork", "lyrics",
+        var order = ["general", "nowPlaying", "artwork",
             "library", "album", "karaoke"]
-        var names = ["General", "Now playing", "Artwork", "Lyrics", "Library view",
+        var names = ["General", "Now playing", "Artwork", "Library view",
             "Album view", "Karaoke view"]
         compare(config.sections.length, order.length)
         for (var s = 0; s < order.length; s++) {
@@ -169,14 +177,17 @@ TestCase {
             albumCoverRound: "album", karaokeCoverRound: "karaoke",
             albumCoverScale: "album", karaokeCoverScale: "karaoke",
             fontCaption: "album",
-            albumInfoTitle: "album", albumInfoArtist: "album",
-            albumInfoYear: "album", albumInfoDuration: "album",
-            albumDetailStyle: "album", albumInfoSize: "album",
+            albumInfoParts: "album",
+            albumInfoPosition: "album",
+            albumInfoSize: "album",
             albumFont: "album", albumTrackSpacing: "album",
             albumLyrics: "album", trackAlign: "album",
             karaokeFollow: "karaoke", karaokeFont: "karaoke", karaokeAlign: "karaoke",
-            karaokeInfoTitle: "karaoke", karaokeInfoArtist: "karaoke",
-            karaokeInfoAlbum: "karaoke", karaokeInfoDuration: "karaoke",
+            karaokeLyricsMargin: "karaoke",
+            lyricsSpacing: "karaoke", lyricsDim: "karaoke",
+            lyricsResume: "karaoke",
+            lyricsClickSeek: "karaoke",
+            karaokeInfoParts: "karaoke",
             karaokeInfoSize: "karaoke", karaokeBackgroundScale: "karaoke"
         }
         for (var key in homes) {
@@ -184,6 +195,31 @@ TestCase {
             verify(e !== null, "the row " + key + " is missing")
             compare(e.section, homes[key], key + " drifted out of its tab")
         }
+    }
+
+    // Karaoke's words keep one vertical margin, applied to the top and bottom
+    // together. It starts flush so the words reach the strip the way album
+    // view's titles do, and it stays on rungs the card offers.
+    function test_karaoke_lyric_margin() {
+        var margin = entryFor("karaokeLyricsMargin")
+        verify(margin !== null, "karaoke should have a vertical margin row")
+        compare(config.codeDefaults.karaokeLyricsMargin, 0)
+        compare(config.karaokeLyricsMargin, 0)
+        compare(margin.options.indexOf(0) >= 0, true)
+        compare(margin.options.indexOf(40) >= 0, true)
+        config.applyStored({ karaokeLyricsMargin: 16 })
+        compare(config.karaokeLyricsMargin, 16)
+        config.applyStored({ karaokeLyricsMargin: -8 })
+        compare(config.karaokeLyricsMargin, 16, "an unoffered margin should be ignored")
+    }
+
+    // The manual sync offset is gone: synced lyrics still honour an LRC offset
+    // tag in the file, but there is no card row or stored choice for shifting
+    // the clock by hand.
+    function test_sync_offset_row_is_gone() {
+        compare(entryFor("lyricsOffset"), null)
+        verify(config.codeDefaults.lyricsOffset === undefined,
+            "the sync offset should have no captured default")
     }
 
     // The card used to be opaque with no way to soften it over the panel. It
@@ -496,64 +532,106 @@ TestCase {
         compare(config.trackAlign, "center")
     }
 
-    // Album view's details are separate switches now, the way karaoke's header
-    // is. The old cycle is gone; style and size are rows of their own rather than
-    // side effects of the shared Up next text size. The caption always follows the
-    // titles, so alignment is not a choice at all.
-    function test_album_details_are_independent_entries() {
-        var rows = ["albumInfoArtist", "albumInfoTitle", "albumInfoYear",
-            "albumInfoDuration"]
-        var labels = ["Show artist", "Show album", "Show year",
-            "Show album length"]
-        for (var i = 0; i < rows.length; i++) {
-            var e = entryFor(rows[i])
-            verify(e !== null, rows[i] + " is missing")
-            compare(e.label, labels[i])
-            compare(e.section, "album")
-            compare(e.options[0], true)
-            compare(e.options[1], false)
-            verify(e.dependsOn === undefined, rows[i] + " must stay top-level")
-        }
-        verify(entryFor("albumInfo") === null, "the combined cycle should be gone")
-        // The artist leads the caption, so its switch leads the group.
-        verify(config.visibleEntries.indexOf(entryFor("albumInfoArtist"))
-            < config.visibleEntries.indexOf(entryFor("albumInfoTitle")),
-            "the artist should be offered before the album")
+    // Album view's details are one multi-select set now: one row, one segment per
+    // piece, any number of them lit. The caption still offers only what the
+    // record has, and size and position keep waiting on at least one piece. The
+    // retired per-piece switches and the old style row are gone.
+    function test_album_details_are_one_multi_select_row() {
+        var details = entryFor("albumInfoParts")
+        verify(details !== null, "the details row is missing")
+        compare(details.label, "Details")
+        compare(details.section, "album")
+        compare(details.options, ["artist", "title", "year", "duration"])
+        compare(config.isMulti(details), true)
+        compare(config.isChoice(details), false,
+            "a multi row holds several options, not one")
+        compare(details.format("artist"), "Artist")
+        compare(details.format("title"), "Album")
+        compare(details.format("year"), "Year")
+        compare(details.format("duration"), "Length")
+        verify(details.hint.indexOf("lit") >= 0,
+            "the hint should say a lit word is a shown detail")
 
-        compare(config.codeDefaults.albumInfoTitle, true)
-        compare(config.codeDefaults.albumInfoArtist, true)
-        compare(config.codeDefaults.albumInfoYear, true)
-        compare(config.codeDefaults.albumInfoDuration, true)
-        compare(config.codeDefaults.albumDetailStyle, "heading")
+        verify(entryFor("albumInfo") === null, "the combined cycle should be gone")
+        var retired = ["albumInfoArtist", "albumInfoTitle", "albumInfoYear",
+            "albumInfoDuration", "albumDetailStyle"]
+        for (var r = 0; r < retired.length; r++)
+            verify(entryFor(retired[r]) === null,
+                retired[r] + " should be folded into the set")
+
+        compare(config.codeDefaults.albumInfoParts,
+            ["artist", "title", "year", "duration"])
+        compare(config.albumInfoArtist, true)
+        compare(config.albumInfoTitle, true)
+        compare(config.albumInfoYear, true)
+        compare(config.albumInfoDuration, true)
+        compare(config.albumInfoVisible, true)
         compare(config.codeDefaults.albumInfoSize, 12)
+
+        // Each light is independent, and the stored set stays in the row's own
+        // order however the toggles arrive.
+        config.reset()
+        config.togglePart(details, "year")
+        compare(config.albumInfoParts, ["artist", "title", "duration"])
+        compare(config.albumInfoYear, false)
+        config.togglePart(details, "year")
+        compare(config.albumInfoParts, ["artist", "title", "year", "duration"])
+        compare(config.albumInfoYear, true)
+        config.togglePart(details, "artist")
+        compare(config.albumInfoParts, ["title", "year", "duration"])
+        compare(config.albumInfoArtist, false)
+        config.togglePart(details, "artist")
+        compare(config.albumInfoParts, ["artist", "title", "year", "duration"])
+
+        // A hand-edited file cannot smuggle in an unknown member or repeat one.
+        config.applyStored({ albumInfoParts: ["year", "bogus", "year", "artist"] })
+        compare(config.albumInfoParts, ["artist", "year"])
 
         verify(entryFor("albumInfoStyle") === null,
             "the retired combined style row must not be offered")
         verify(entryFor("albumInfoPlace") === null,
-            "the placement row should be gone")
+            "the retired placement row must not be resurrected")
         verify(entryFor("albumInfoAlign") === null,
             "alignment should be gone: the caption follows the titles")
-        var style = entryFor("albumDetailStyle")
+
+        // The caption can be pinned above the titles instead of riding with them.
+        // The row is a named choice, so applyStored must accept its values and
+        // drop anything else rather than storing a mode the panel cannot draw.
+        var position = entryFor("albumInfoPosition")
+        verify(position !== null, "albumInfoPosition is missing")
+        compare(position.section, "album")
+        compare(position.label, "Info position")
+        compare(position.options, ["titles", "top"])
+        verify(position.dependsOn !== undefined, "the row only matters while details show")
+        compare(position.format("titles"), "Above titles")
+        compare(position.format("top"), "Top")
+        verify(config.visibleEntries.indexOf(details)
+            < config.visibleEntries.indexOf(position),
+            "the details should be offered before their position")
+        compare(config.codeDefaults.albumInfoPosition, "titles")
+        config.applyStored({ albumInfoPosition: "top" })
+        compare(config.albumInfoPosition, "top")
+        config.reset()
+        config.applyStored({ albumInfoPosition: "bottom" })
+        compare(config.albumInfoPosition, "titles")
         var size = entryFor("albumInfoSize")
-        verify(style !== null && size !== null, "the appearance rows should exist")
-        compare(style.options[0], "muted")
-        compare(style.options[2], "heading")
+        verify(size !== null, "the detail size row should exist")
         compare(size.options[0], 6)
         verify(size.options.indexOf(12) >= 0, "12px should be offered")
         verify(size.options.indexOf(7) < 0, "the ramp stays on even pixels")
-        verify(config.isActive(style), "style is live while details are shown")
-        verify(style.hint.indexOf("karaoke") >= 0,
-            "the style row should say it also dresses karaoke's header")
-        verify(size.hint.indexOf("karaoke") >= 0,
-            "the size row should say it also sizes karaoke's header")
+        verify(config.isActive(size), "size is live while details are shown")
+        verify(size.hint.indexOf("caption") >= 0,
+            "the size row should name album view's caption")
+        verify(size.hint.indexOf("karaoke") < 0,
+            "karaoke's header has its own size row")
 
         config.reset()
-        config.assign(entryFor("albumInfoTitle"), false)
-        config.assign(entryFor("albumInfoArtist"), false)
-        config.assign(entryFor("albumInfoYear"), false)
-        config.assign(entryFor("albumInfoDuration"), false)
-        verify(!config.isActive(style), "style waits for a visible detail")
+        config.assign(details, [])
+        verify(!config.albumInfoVisible, "no lit detail means no caption")
+        verify(!config.isActive(position), "position waits for a visible detail")
         verify(!config.isActive(size), "size waits for a visible detail")
+        config.reset()
+        compare(config.albumInfoParts, ["artist", "title", "year", "duration"])
 
         var info = entryFor("fontCaption")
         compare(info.label, "Up next text")
@@ -569,9 +647,10 @@ TestCase {
         compare(config.codeDefaults.fontCaption, 4)
     }
 
-    // The old caption switch and the album-details cycle both fold into the new
-    // switches. An explicit switch wins however it arrives in the file.
-    function test_the_old_album_details_migrate_to_independent_switches() {
+    // The old caption switch, the album-details cycle and the per-piece switches
+    // that followed it all fold into the one set. An explicit piece wins however
+    // it arrives in the file.
+    function test_the_old_album_details_migrate_to_one_set() {
         function details() {
             return [config.albumInfoTitle, config.albumInfoArtist,
                 config.albumInfoYear, config.albumInfoDuration]
@@ -634,37 +713,33 @@ TestCase {
         compare(details()[3], true, "a stale cycle is ignored")
     }
 
-    // Style and size used to be tied together through the row now called Up next
-    // text, which also sizes the status line. Those two keep their old size,
-    // while the album details take their own style and size from the same past.
-    // Version 3 changed that size from an offset to pixels, so older numbers are
-    // converted against the theme's 12px small text before the row sees them.
-    function test_album_detail_style_and_size_split_from_info_text() {
+    // Size used to be tied to the row now called Up next text, which also sizes
+    // the status line. The detail size split away from it while the old style's
+    // lift was still folded in. Version 3 changed that size from an offset to
+    // pixels, so older numbers are converted against the theme's 12px small text
+    // before the row sees them. The style itself is gone: both headers are
+    // labels now, whatever an old file chose.
+    function test_album_detail_size_split_from_info_text() {
         config.reset()
         compare(config.fontCaption, config.codeDefaults.fontCaption)
         compare(config.albumInfoSize, config.codeDefaults.albumInfoSize)
-        compare(config.albumDetailStyle, config.codeDefaults.albumDetailStyle)
 
         config.reset()
         config.applyStored({ fontCaption: 2 })
         compare(config.fontCaption, 2)
         compare(config.albumInfoSize, 14, "an old offset carries over in pixels")
-        compare(config.albumDetailStyle, "label")
 
         config.reset()
         config.applyStored({ albumInfoStyle: "quiet" })
-        compare(config.albumDetailStyle, "muted")
         compare(config.fontCaption, 4, "a file with no offset keeps the new resting size")
         config.reset()
         config.applyStored({ albumInfoStyle: "heading" })
-        compare(config.albumDetailStyle, "heading")
         compare(config.fontCaption, 8, "the old lift sits on the +4 resting size")
         compare(config.albumInfoSize, 16, "heading's old lift becomes 16px")
         config.reset()
         config.applyStored({ albumInfoStyle: "heading", fontCaption: 6 })
         compare(config.fontCaption, 10)
         compare(config.albumInfoSize, 22)
-        compare(config.albumDetailStyle, "heading")
         config.reset()
         config.applyStored({ albumInfoStyle: "heading", fontCaption: 16 })
         compare(config.fontCaption, 16, "the old lift stays inside the range")
@@ -678,7 +753,6 @@ TestCase {
         config.applyStored({ version: 3, albumInfoSize: 8,
             albumDetailStyle: "muted", fontCaption: 3 })
         compare(config.albumInfoSize, 8)
-        compare(config.albumDetailStyle, "muted", "an explicit style wins")
         compare(config.fontCaption, 3, "Up next text is independent again")
         config.applyStored({ version: 3, albumInfoSize: 6 })
         compare(config.albumInfoSize, 6, "the 6px floor is accepted")
@@ -687,12 +761,14 @@ TestCase {
         config.applyStored({ version: 3, albumInfoSize: "nope" })
         compare(config.albumInfoSize, 6, "an invalid size is ignored")
 
-        // A style chosen in the new card must not be read as the retired key:
-        // saving it and reloading leaves Up next text exactly where it was.
+        // The retired style key must not be mistaken for Up next text: saving a
+        // style the old card offered leaves the shared offset exactly where it
+        // was.
         config.reset()
         config.applyStored({ version: 3, fontCaption: 6, albumDetailStyle: "heading" })
         compare(config.fontCaption, 6)
-        compare(config.albumDetailStyle, "heading")
+        compare(config.albumDetailStyle, undefined,
+            "the style is gone rather than stored and ignored")
     }
 
     // The two large framed covers start at the fuller radius and can fall back
@@ -855,44 +931,62 @@ TestCase {
         compare(config.karaokeFollow, "highlight")
     }
 
-    // Each header piece is its own switch now. The old karaoke cycle and the
-    // retired reading switches and cycle are migration-only inputs when the
-    // matching karaoke switch is absent; an explicit switch, from either surface,
-    // wins over a stale combined value however the two arrive.
-    function test_track_headers_are_independent_switches() {
-        var rows = ["karaokeInfoArtist", "karaokeInfoTitle", "karaokeInfoAlbum",
-            "karaokeInfoDuration"]
-        var expected = ["Show artist", "Show track title", "Show album", "Show track length"]
-        for (var i = 0; i < rows.length; i++) {
-            var e = entryFor(rows[i])
-            verify(e !== null, rows[i] + " is missing")
-            compare(e.label, expected[i], rows[i] + " should use its tab's label")
-            compare(e.options[0], true)
-            compare(e.options[1], false)
-            verify(e.after === undefined, rows[i] + " must be a top-level row")
-        }
+    // The header's pieces are one multi-select set now, so the artist and title
+    // start lit and the album and length can join without adding three more
+    // rows. The old karaoke cycle and the retired reading switches and cycle are
+    // migration-only inputs when the new set is absent; an explicit switch, from
+    // either surface, wins over a stale combined value however the two arrive.
+    function test_track_header_is_one_multi_select_row() {
+        var header = entryFor("karaokeInfoParts")
+        verify(header !== null, "the karaoke header row is missing")
+        compare(header.label, "Header details")
+        compare(header.options, ["artist", "title", "album", "duration"])
+        compare(config.isMulti(header), true)
+        compare(config.isChoice(header), false,
+            "a multi row holds several options, not one")
+        compare(header.format("artist"), "Artist")
+        compare(header.format("title"), "Title")
+        compare(header.format("album"), "Album")
+        compare(header.format("duration"), "Length")
         verify(entryFor("lyricsInfo") === null, "the reading cycle should be gone")
         verify(entryFor("karaokeInfo") === null, "the karaoke cycle should be gone")
         verify(entryFor("lyricsInfoTitle") === null, "the reading switches should be gone")
         verify(entryFor("lyricsInfoArtist") === null, "the reading switches should be gone")
         verify(entryFor("lyricsInfoAlbum") === null, "the reading switches should be gone")
-        // The header group leads the tab; the text settings below it are not
-        // its children, so none of them should read as an indented subcategory.
-        verify(config.visibleEntries.indexOf(entryFor("karaokeInfoTitle"))
+        var retired = ["karaokeInfoArtist", "karaokeInfoTitle", "karaokeInfoAlbum",
+            "karaokeInfoDuration"]
+        for (var r = 0; r < retired.length; r++)
+            verify(entryFor(retired[r]) === null,
+                retired[r] + " should be folded into the set")
+        // The header row leads the tab; the text settings below it are not its
+        // children, so none of them should read as an indented subcategory.
+        verify(config.visibleEntries.indexOf(header)
             < config.visibleEntries.indexOf(entryFor("karaokeFollow")),
             "the header should lead its tab")
-        verify(config.visibleEntries.indexOf(entryFor("karaokeInfoArtist"))
-            < config.visibleEntries.indexOf(entryFor("karaokeInfoTitle")),
-            "the artist should be offered before the track title")
         var plain = ["karaokeFollow", "karaokeFont", "karaokeAlign"]
         for (var p = 0; p < plain.length; p++)
             verify(entryFor(plain[p]).after === undefined, plain[p] + " must not indent")
 
-        compare(config.codeDefaults.karaokeInfoTitle, true)
-        compare(config.codeDefaults.karaokeInfoArtist, true)
-        compare(config.codeDefaults.karaokeInfoAlbum, false)
-        compare(config.codeDefaults.karaokeInfoDuration, false,
+        compare(config.codeDefaults.karaokeInfoParts, ["artist", "title"])
+        compare(config.karaokeInfoArtist, true)
+        compare(config.karaokeInfoTitle, true)
+        compare(config.karaokeInfoAlbum, false)
+        compare(config.karaokeInfoDuration, false,
             "a track's length is opt-in, unlike the release details")
+        compare(config.karaokeInfoVisible, true)
+
+        // Each light is independent and the set keeps the row's order.
+        config.reset()
+        config.togglePart(header, "album")
+        compare(config.karaokeInfoParts, ["artist", "title", "album"])
+        compare(config.karaokeInfoAlbum, true)
+        config.togglePart(header, "title")
+        compare(config.karaokeInfoParts, ["artist", "album"])
+        compare(config.karaokeInfoTitle, false)
+        config.togglePart(header, "title")
+        compare(config.karaokeInfoParts, ["artist", "title", "album"])
+        config.applyStored({ karaokeInfoParts: ["duration", "bagel", "artist"] })
+        compare(config.karaokeInfoParts, ["artist", "duration"])
 
         config.reset()
         config.applyStored({ lyricsInfo: "off" })
@@ -1187,5 +1281,44 @@ TestCase {
         compare(config.musicDirSaved, false)
         compare(config.adoptMusicDir("/srv/from-mpd"), true)
         compare(config.musicDir, "/srv/from-mpd")
+    }
+
+    // The card draws a named choice as one segment per option. That needs a
+    // short, named set: not a numeric ladder (the slider is its scale), not the
+    // free-text folder, and not a button.
+    function test_choice_rows_are_short_and_named() {
+        compare(config.isChoice(entryFor("wrapAround")), true)
+        compare(config.isChoice(entryFor("keyboardStyle")), true)
+        compare(config.isChoice(entryFor("uiScale")), false)
+        compare(config.isChoice(entryFor("musicDir")), false)
+
+        var action = null
+        for (var i = 0; i < config.entries.length; i++) {
+            if (config.isAction(config.entries[i])) {
+                action = config.entries[i]
+                break
+            }
+        }
+        verify(action !== null, "the card should still have an action row")
+        compare(config.isChoice(action), false)
+
+        for (var j = 0; j < config.entries.length; j++) {
+            var e = config.entries[j]
+            if (!config.isChoice(e)) continue
+            verify(e.options.length >= 2 && e.options.length <= 4,
+                e.key + " has too many options for one row of segments")
+        }
+    }
+
+    // Segments print the same words the single value did, including a row's own
+    // format and the on/off spelling switches use.
+    function test_option_text_names_each_option() {
+        compare(config.optionText(entryFor("wrapAround"), true), "on")
+        compare(config.optionText(entryFor("wrapAround"), false), "off")
+        compare(config.optionText(entryFor("quietTime"), true), "Small")
+        compare(config.optionText(entryFor("keyboardStyle"), "vim"), "Vim")
+        compare(config.optionText(entryFor("trackAlign"), "left"), "Left")
+        // textOf still names the held value through the same helper.
+        compare(config.textOf(entryFor("keyboardStyle")), "Find")
     }
 }

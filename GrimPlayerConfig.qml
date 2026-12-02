@@ -174,24 +174,22 @@ Item {
         property bool upNextCover: true
         property int upNextCoverSize: 150
 
-        // Which details make up album view's caption. Each piece has its own
-        // switch, the way karaoke's header does, so an artist can stand without
-        // the album and the year can join on its own. The rows are separate in
-        // the settings card and on screen rather than one combined cycle whose
-        // pieces had to be unpacked again at draw time.
-        property bool albumInfoTitle: true
-        property bool albumInfoArtist: true
-        property bool albumInfoYear: true
-        property bool albumInfoDuration: true
-        // How those details read, and the look karaoke's header borrows: "muted"
-        // is a quiet sleeve label, "label" gives them a little weight, and
-        // "heading" is the small heading both views now open with. Kept apart
-        // from size so a line can be enlarged without being shouted, or made
-        // heavier without growing.
-        property string albumDetailStyle: "heading"
+        // Which details make up album view's caption: one multi-select set, so
+        // the artist, album, year and running time are offered in a single row
+        // and each can be lit or dark on its own. The order here is the order
+        // the segments are drawn in, and the caption still leads with the artist
+        // whenever it is shown.
+        property var albumInfoParts: ["artist", "title", "year", "duration"]
+        // Where those details sit. "titles" keeps them directly above the
+        // centred titles as one block, so they ride with the album's length.
+        // "top" pins them to the top of the column at the reading margin, where
+        // they hold still while the album changes and line up with the artwork's
+        // frame; a short album then centres below them instead of moving them.
+        property string albumInfoPosition: "titles"
         // Absolute pixel size of the album details, with a 6px floor, independent
         // of Up next text, which belongs to the Up next label and MPD status
-        // line. The caption always follows the titles' alignment.
+        // line. The caption always follows the titles' alignment, and its label
+        // weight is fixed: size is the only appearance knob left.
         property int albumInfoSize: 12
 
         // Album view's track list has its own type size and rhythm: the large
@@ -358,15 +356,18 @@ Item {
         // up with the margin beside the cover. Album view's words use it too,
         // independently of that view's own title alignment.
         property string karaokeAlign: "center"
-        // Which details are written above karaoke's scrolling words. Each piece
-        // has its own switch, so the artist can stand without the title, the
-        // album can join either, and the track's own length can sit beneath them.
-        // The header sits outside the scroll, so the details stay put while the
-        // words move.
-        property bool karaokeInfoTitle: true
-        property bool karaokeInfoArtist: true
-        property bool karaokeInfoAlbum: false
-        property bool karaokeInfoDuration: false
+        // The words' frame in karaoke: how far they are held from the pane's top
+        // edge and from the now-playing strip below, in logical pixels scaled
+        // with the interface like the strip's own top gap. One value moves both
+        // ends together, keeping the frame symmetric. Zero runs the words flush
+        // top and bottom, letting them reach the strip the way album view's
+        // titles do; it does not touch the words beside album view's titles.
+        property int karaokeLyricsMargin: 0
+        // Which details are written above karaoke's scrolling words: one
+        // multi-select set, so the artist and track title start lit and the
+        // album and track's own length can join on their own. The header sits
+        // outside the scroll, so the details stay put while the words move.
+        property var karaokeInfoParts: ["artist", "title"]
         // Pixel size of the details above the karaoke words, and above the lyrics
         // sharing album view. It starts where album view's caption starts, but a
         // slider lets the two headers be sized apart when one surface needs it.
@@ -394,9 +395,6 @@ Item {
         // to the playing line. Zero never resumes: the reader keeps the view
         // where they put it until the track changes or the view is reopened.
         property int lyricsResume: 5000
-        // Timing correction for synced lyrics that run early or late, in
-        // milliseconds. Positive delays the highlight.
-        property int lyricsOffset: 0
         // Ask lrclib when a track has nothing on disk. Off keeps the player
         // offline and local-only, the same promise Fetch covers makes.
         property bool lyricsDownloads: true
@@ -497,8 +495,8 @@ Item {
                     "stripSeekEdge", "stripSeekerOnly", "progressInline", "quietTime", "coverBorder", "coverPlaceholder",
                     "coverBorderWidth", "coverRoundness", "albumCoverRound", "karaokeCoverRound",
                     "upNextCover", "upNextCoverSize",
-                    "albumInfoTitle", "albumInfoArtist", "albumInfoYear", "albumInfoDuration",
-                    "albumDetailStyle", "albumInfoSize",
+                    "albumInfoParts",
+                    "albumInfoPosition", "albumInfoSize",
                     "albumFont", "albumTrackSpacing",
                     "trackAlign", "albumLyrics",
                     "repeatMode", "shuffleMode", "coverScale",
@@ -510,11 +508,11 @@ Item {
                     "fontTitle", "fontSubtitle", "fontBody", "fontBodySmall",
                     "fontCaption", "coverDecodeSize",
                     "karaokeAlign", "karaokeFollow",
+                    "karaokeLyricsMargin",
                     "lyricsDim", "lyricsResume", "lyricsSpacing",
-                    "karaokeFont", "karaokeInfoTitle", "karaokeInfoArtist",
-                    "karaokeInfoAlbum", "karaokeInfoDuration", "karaokeInfoSize", "karaokeCover",
+                    "karaokeFont", "karaokeInfoParts", "karaokeInfoSize", "karaokeCover",
                     "karaokeCoverOpacity", "karaokeBackgroundScale",
-                    "lyricsOffset", "lyricsClickSeek", "lyricsDownloads"]
+                    "lyricsClickSeek", "lyricsDownloads"]
         for (var i = 0; i < keys.length; i++) {
             var k = keys[i]
             if (store[k] !== undefined) out[k] = store[k]
@@ -608,32 +606,61 @@ Item {
         if (obj.albumInfo === undefined && obj.albumCaption !== undefined) {
             obj.albumInfo = obj.albumCaption ? "full" : "off"
         }
-        // The single album-details cycle is now one switch per piece, the same
-        // shape the lyric headers use. "title" named the record, "artist" put
-        // the artist in its place, "both" added the artist beneath the record,
-        // and "full" added the year and running time. Fold that choice into the
-        // switches that replace it; an explicit switch always wins.
-        var oldAlbumInfo = obj.albumInfo
-        if (oldAlbumInfo === "off" || oldAlbumInfo === "title"
-                || oldAlbumInfo === "artist" || oldAlbumInfo === "both"
-                || oldAlbumInfo === "full") {
-            if (obj.albumInfoTitle === undefined)
-                obj.albumInfoTitle = oldAlbumInfo !== "off" && oldAlbumInfo !== "artist"
-            if (obj.albumInfoArtist === undefined)
-                obj.albumInfoArtist = oldAlbumInfo === "artist"
-                    || oldAlbumInfo === "both" || oldAlbumInfo === "full"
-            if (obj.albumInfoYear === undefined)
-                obj.albumInfoYear = oldAlbumInfo === "full"
-            if (obj.albumInfoDuration === undefined)
-                obj.albumInfoDuration = oldAlbumInfo === "full"
+        // The single album-details cycle and the per-piece switches that followed
+        // it are now one multi-select set. Fold whatever the file carries into
+        // that set when the new key is absent; an explicit set always wins.
+        // "title" named the record, "artist" put the artist in its place, "both"
+        // added the artist beneath the record, and "full" added the year and
+        // running time.
+        if (obj.albumInfoParts === undefined) {
+            var albumWants = {
+                artist: obj.albumInfoArtist,
+                title: obj.albumInfoTitle,
+                year: obj.albumInfoYear,
+                duration: obj.albumInfoDuration
+            }
+            var oldAlbumInfo = obj.albumInfo
+            var hasAlbumLegacy = albumWants.artist !== undefined
+                || albumWants.title !== undefined
+                || albumWants.year !== undefined
+                || albumWants.duration !== undefined
+            if (oldAlbumInfo === "off" || oldAlbumInfo === "title"
+                    || oldAlbumInfo === "artist" || oldAlbumInfo === "both"
+                    || oldAlbumInfo === "full") {
+                hasAlbumLegacy = true
+                if (albumWants.title === undefined)
+                    albumWants.title = oldAlbumInfo !== "off" && oldAlbumInfo !== "artist"
+                if (albumWants.artist === undefined)
+                    albumWants.artist = oldAlbumInfo === "artist"
+                        || oldAlbumInfo === "both" || oldAlbumInfo === "full"
+                if (albumWants.year === undefined)
+                    albumWants.year = oldAlbumInfo === "full"
+                if (albumWants.duration === undefined)
+                    albumWants.duration = oldAlbumInfo === "full"
+            }
+            // A file with nothing old to fold leaves the set alone, so a later
+            // applyStored that carries only an unrelated retired key cannot reset
+            // a set the player already holds.
+            if (hasAlbumLegacy) {
+                var albumOptions = ["artist", "title", "year", "duration"]
+                var albumParts = []
+                for (var ap = 0; ap < albumOptions.length; ap++) {
+                    var albumPart = albumOptions[ap]
+                    var albumShow = albumWants[albumPart]
+                    if (albumShow === undefined)
+                        albumShow = (store.albumInfoParts || []).indexOf(albumPart) !== -1
+                    if (albumShow === true) albumParts.push(albumPart)
+                }
+                obj.albumInfoParts = albumParts
+            }
         }
         // Caption style and caption size were two rows over the same line before
         // Up next text took over, and that row also sizes the MPD status line.
         // Fold the old style's size lift into that shared offset so those two
-        // lines keep their look; the album details now take their own size and
-        // style from the same history. The old key is read only here so a style
-        // chosen in the new card can never be mistaken for it. A file with no
-        // offset starts from the row's new +4 resting size.
+        // lines keep their look. The caption's own style is gone -- both headers
+        // are drawn as labels now -- but the old style still says how large the
+        // details used to be. The old key is read only here; it is never written
+        // back. A file with no offset starts from the row's new +4 resting size.
         var oldCaptionStyle = obj.albumInfoStyle
         var oldStyleLift = oldCaptionStyle === "heading" ? 4
             : oldCaptionStyle === "label" ? 1 : 0
@@ -658,14 +685,6 @@ Item {
         var infoFinite = isFinite(infoBase)
         if (!infoFinite) infoBase = legacyDetailSize ? 0 : 12
         if (legacyDetailSize && infoFinite) obj.albumInfoSize = detailPixelSize(infoBase)
-        if (obj.albumDetailStyle === undefined) {
-            if (oldCaptionStyle === "quiet") obj.albumDetailStyle = "muted"
-            else if (oldCaptionStyle === "label" || oldCaptionStyle === "heading")
-                obj.albumDetailStyle = oldCaptionStyle
-            else obj.albumDetailStyle = legacyDetailSize
-                ? (infoBase >= 4 ? "heading" : infoBase >= 1 ? "label" : "muted")
-                : "heading"
-        }
         // Version 4 gave karaoke's header its own size. A file from before the
         // split has no key, so seed it from the album caption size the header was
         // already using. An explicit new value always wins.
@@ -688,35 +707,67 @@ Item {
             obj.karaokeCover = obj.karaokeCover ? "side" : "hide"
         }
         // The header above the words used to have its own switches on each
-        // surface. The reading view is gone, so its switches seed karaoke's where
-        // no karaoke switch was stored. Those switches in turn outrank the older
-        // combined choices, which fold in only when no explicit switch survives:
-        // "off" shows nothing, "title"/"track" only the name, "both" the name and
-        // artist, and "all" the album as well. Every old key is a load-time input
-        // only; none of them is written back.
-        if (obj.karaokeInfoTitle === undefined && typeof obj.lyricsInfoTitle === "boolean")
-            obj.karaokeInfoTitle = obj.lyricsInfoTitle
-        if (obj.karaokeInfoArtist === undefined && typeof obj.lyricsInfoArtist === "boolean")
-            obj.karaokeInfoArtist = obj.lyricsInfoArtist
-        if (obj.karaokeInfoAlbum === undefined && typeof obj.lyricsInfoAlbum === "boolean")
-            obj.karaokeInfoAlbum = obj.lyricsInfoAlbum
+        // surface; those are one multi-select set now. The reading view is gone,
+        // so its switches seed the set where no karaoke switch was stored. Those
+        // switches in turn outrank the older combined choices, which fold in
+        // only when no explicit switch survives: "off" shows nothing,
+        // "title"/"track" only the name, "both" the name and artist, and "all"
+        // the album as well. Every old key is a load-time input only; none of
+        // them is written back.
+        if (obj.karaokeInfoParts === undefined) {
+            var karaokeWants = {
+                artist: obj.karaokeInfoArtist,
+                title: obj.karaokeInfoTitle,
+                album: obj.karaokeInfoAlbum,
+                duration: obj.karaokeInfoDuration
+            }
+            if (karaokeWants.title === undefined && typeof obj.lyricsInfoTitle === "boolean")
+                karaokeWants.title = obj.lyricsInfoTitle
+            if (karaokeWants.artist === undefined && typeof obj.lyricsInfoArtist === "boolean")
+                karaokeWants.artist = obj.lyricsInfoArtist
+            if (karaokeWants.album === undefined && typeof obj.lyricsInfoAlbum === "boolean")
+                karaokeWants.album = obj.lyricsInfoAlbum
 
-        var oldKaraokeInfo = obj.karaokeInfo
-        var oldHeaderInfo = null
-        if (oldKaraokeInfo === "off" || oldKaraokeInfo === "track"
-                || oldKaraokeInfo === "both" || oldKaraokeInfo === "all") {
-            oldHeaderInfo = oldKaraokeInfo
-        } else if (obj.lyricsInfo === "off" || obj.lyricsInfo === "title"
-                   || obj.lyricsInfo === "both") {
-            oldHeaderInfo = obj.lyricsInfo
-        }
-        if (oldHeaderInfo !== null) {
-            if (obj.karaokeInfoTitle === undefined)
-                obj.karaokeInfoTitle = oldHeaderInfo !== "off"
-            if (obj.karaokeInfoArtist === undefined)
-                obj.karaokeInfoArtist = oldHeaderInfo === "both" || oldHeaderInfo === "all"
-            if (obj.karaokeInfoAlbum === undefined)
-                obj.karaokeInfoAlbum = oldHeaderInfo === "all"
+            var oldKaraokeInfo = obj.karaokeInfo
+            var hasKaraokeLegacy = karaokeWants.artist !== undefined
+                || karaokeWants.title !== undefined
+                || karaokeWants.album !== undefined
+                || karaokeWants.duration !== undefined
+                || obj.lyricsInfoTitle !== undefined
+                || obj.lyricsInfoArtist !== undefined
+                || obj.lyricsInfoAlbum !== undefined
+            var oldHeaderInfo = null
+            if (oldKaraokeInfo === "off" || oldKaraokeInfo === "track"
+                    || oldKaraokeInfo === "both" || oldKaraokeInfo === "all") {
+                oldHeaderInfo = oldKaraokeInfo
+            } else if (obj.lyricsInfo === "off" || obj.lyricsInfo === "title"
+                       || obj.lyricsInfo === "both") {
+                oldHeaderInfo = obj.lyricsInfo
+            }
+            if (oldHeaderInfo !== null) {
+                hasKaraokeLegacy = true
+                if (karaokeWants.title === undefined)
+                    karaokeWants.title = oldHeaderInfo !== "off"
+                if (karaokeWants.artist === undefined)
+                    karaokeWants.artist = oldHeaderInfo === "both" || oldHeaderInfo === "all"
+                if (karaokeWants.album === undefined)
+                    karaokeWants.album = oldHeaderInfo === "all"
+            }
+            // Only rebuild the set when the file actually carries something old.
+            // A later applyStored with just an unrecognised retired key must not
+            // throw away the set the player already holds.
+            if (hasKaraokeLegacy) {
+                var karaokeOptions = ["artist", "title", "album", "duration"]
+                var karaokeParts = []
+                for (var kp = 0; kp < karaokeOptions.length; kp++) {
+                    var karaokePart = karaokeOptions[kp]
+                    var karaokeShow = karaokeWants[karaokePart]
+                    if (karaokeShow === undefined)
+                        karaokeShow = (store.karaokeInfoParts || []).indexOf(karaokePart) !== -1
+                    if (karaokeShow === true) karaokeParts.push(karaokePart)
+                }
+                obj.karaokeInfoParts = karaokeParts
+            }
         }
         // Album view and karaoke's side cover used to share one size. Seed both
         // view rows from the old key so an existing file keeps the size it had;
@@ -755,6 +806,22 @@ Item {
                             // the MPD hint must not move it again.
                             if (k === "musicDir") root.musicDirSaved = true
                         }
+                    }
+                    continue
+                }
+                // A multi-select row stores an array of the options that are on.
+                // Unknown or repeated members are dropped and the rest are put
+                // back into the row's own order, so a hand-edited file cannot
+                // make the same set print or save two ways.
+                if (isMulti(entry)) {
+                    if (Array.isArray(v)) {
+                        var offeredParts = entry.options || []
+                        var cleanParts = []
+                        for (var mp = 0; mp < offeredParts.length; mp++) {
+                            if (v.indexOf(offeredParts[mp]) !== -1)
+                                cleanParts.push(offeredParts[mp])
+                        }
+                        store[k] = cleanParts
                     }
                     continue
                 }
@@ -864,14 +931,16 @@ Item {
     readonly property int coverBorderWidth: store.coverBorderWidth
     readonly property bool upNextCover: store.upNextCover
     readonly property int upNextCoverSize: store.upNextCoverSize
-    readonly property bool albumInfoTitle: store.albumInfoTitle
-    readonly property bool albumInfoArtist: store.albumInfoArtist
-    readonly property bool albumInfoYear: store.albumInfoYear
-    readonly property bool albumInfoDuration: store.albumInfoDuration
-    readonly property string albumDetailStyle: store.albumDetailStyle
+    // The caption's pieces are one stored set; these booleans are the views the
+    // drawing code reads, so adding or removing a piece only touches the set.
+    readonly property var albumInfoParts: store.albumInfoParts
+    readonly property bool albumInfoTitle: store.albumInfoParts.indexOf("title") !== -1
+    readonly property bool albumInfoArtist: store.albumInfoParts.indexOf("artist") !== -1
+    readonly property bool albumInfoYear: store.albumInfoParts.indexOf("year") !== -1
+    readonly property bool albumInfoDuration: store.albumInfoParts.indexOf("duration") !== -1
+    readonly property string albumInfoPosition: store.albumInfoPosition
     readonly property int albumInfoSize: store.albumInfoSize
-    readonly property bool albumInfoVisible: store.albumInfoTitle || store.albumInfoArtist
-        || store.albumInfoYear || store.albumInfoDuration
+    readonly property bool albumInfoVisible: store.albumInfoParts.length > 0
     readonly property int albumFont: store.albumFont
     readonly property int albumTrackSpacing: store.albumTrackSpacing
     readonly property string trackAlign: store.trackAlign
@@ -918,17 +987,19 @@ Item {
     readonly property int lyricsSpacing: store.lyricsSpacing
     readonly property int karaokeFont: store.karaokeFont
     readonly property string karaokeAlign: store.karaokeAlign
+    readonly property int karaokeLyricsMargin: store.karaokeLyricsMargin
     readonly property string karaokeFollow: store.karaokeFollow
-    readonly property bool karaokeInfoTitle: store.karaokeInfoTitle
-    readonly property bool karaokeInfoArtist: store.karaokeInfoArtist
-    readonly property bool karaokeInfoAlbum: store.karaokeInfoAlbum
-    readonly property bool karaokeInfoDuration: store.karaokeInfoDuration
+    // Karaoke's header pieces are one stored set; these booleans are the views
+    // the header code reads, so a piece can join or leave without touching it.
+    readonly property var karaokeInfoParts: store.karaokeInfoParts
+    readonly property bool karaokeInfoTitle: store.karaokeInfoParts.indexOf("title") !== -1
+    readonly property bool karaokeInfoArtist: store.karaokeInfoParts.indexOf("artist") !== -1
+    readonly property bool karaokeInfoAlbum: store.karaokeInfoParts.indexOf("album") !== -1
+    readonly property bool karaokeInfoDuration: store.karaokeInfoParts.indexOf("duration") !== -1
     readonly property int karaokeInfoSize: store.karaokeInfoSize
-    readonly property bool karaokeInfoVisible: store.karaokeInfoTitle
-        || store.karaokeInfoArtist || store.karaokeInfoAlbum || store.karaokeInfoDuration
+    readonly property bool karaokeInfoVisible: store.karaokeInfoParts.length > 0
     readonly property string karaokeCover: store.karaokeCover
     readonly property real karaokeCoverOpacity: store.karaokeCoverOpacity
-    readonly property int lyricsOffset: store.lyricsOffset
     readonly property bool lyricsClickSeek: store.lyricsClickSeek
     readonly property bool lyricsDownloads: store.lyricsDownloads
 
@@ -1457,49 +1528,34 @@ Item {
         // They are not browser panes or a second lyric view, so they get a tab of
         // their own rather than sitting among the list and cover settings.
         {
-            key: "albumInfoArtist",
+            key: "albumInfoParts",
             section: "album",
-            label: "Show artist",
-            hint: "Lead album view's caption with the record's artist; without one the album name takes that line",
-            options: [true, false],
+            label: "Details",
+            hint: "Choose what the caption above the tracks says: the artist, the album name, its release year and its total running time. Every lit word is shown; click one to turn it on or off",
+            options: ["artist", "title", "year", "duration"],
+            multiple: true,
+            format: function (v) {
+                return v === "artist" ? "Artist"
+                    : v === "title" ? "Album"
+                    : v === "year" ? "Year" : "Length"
+            }
         },
         {
-            key: "albumInfoTitle",
+            key: "albumInfoPosition",
             section: "album",
-            label: "Show album",
-            hint: "Write the record's name under its artist in album view's caption, or lead with it when no artist is shown",
-            options: [true, false],
-        },
-        {
-            key: "albumInfoYear",
-            section: "album",
-            label: "Show year",
-            hint: "Write the record's release year from its tags in album view's caption",
-            options: [true, false],
-        },
-        {
-            key: "albumInfoDuration",
-            section: "album",
-            label: "Show album length",
-            hint: "Write the record's total playing time in album view's caption",
-            options: [true, false],
-        },
-        {
-            key: "albumDetailStyle",
-            section: "album",
-            label: "Detail style",
-            hint: "Draw album view's caption and karaoke's header as a muted sleeve label, a heavier label, or a small heading; separate from their size",
-            options: ["muted", "label", "heading"],
+            label: "Info position",
+            hint: "Keep the details above the centred titles, or pin them to the top of the column so they hold still while the album changes; at full cover size they sit level with its top edge",
+            options: ["titles", "top"],
             dependsOn: function () { return root.albumInfoVisible },
-            format: root.titleText
+            format: function (v) { return v === "top" ? "Top" : "Above titles" }
         },
         {
             key: "albumInfoSize",
             section: "album",
             label: "Detail size",
-            hint: "Album view's caption and karaoke's header in pixels, from 6px up; independent of the Up next label and MPD status line",
+            hint: "Album view's caption in pixels, from 6px up; independent of the Up next label and MPD status line",
             // An absolute ramp, so 12px is the resting size and nothing can fall
-            // below the 6px floor. The style row carries the weight now, so
+            // below the 6px floor. The caption is drawn as a label now, so
             // growing the type no longer changes how heavily it is drawn.
             options: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28],
             dependsOn: function () { return root.albumInfoVisible },
@@ -1577,87 +1633,29 @@ Item {
             options: [true, false],
         },
 
-        // ---- Lyrics ----
-        //
-        // Only the choices the words share wherever they appear: album view's
-        // companion column and karaoke. How the words are marked, sized and
-        // headed is one view choice now, under Karaoke view.
-        {
-            key: "lyricsSpacing",
-            section: "lyrics",
-            label: "Line spacing",
-            hint: "Gap between lyric lines in both views: tight, normal or airy",
-            options: [4, 8, 12],
-            format: function (v) { return v === 4 ? "Tight" : v === 8 ? "Normal" : "Airy" }
-        },
-        {
-            key: "lyricsDim",
-            section: "lyrics",
-            label: "Dim other lines",
-            hint: "How far the lines around a marked one fade back in both views",
-            options: ["subtle", "medium", "strong"],
-        },
-        {
-            key: "lyricsResume",
-            section: "lyrics",
-            label: "Resume after scroll",
-            hint: "How long either view waits after a manual scroll before returning to the playing line",
-            options: [5000, 15000, 0],
-            format: function (v) { return v === 0 ? "Never" : (v / 1000) + " s" }
-        },
-        {
-            key: "lyricsOffset",
-            section: "lyrics",
-            label: "Sync offset",
-            hint: "Shift synced lyrics that run early or late in both views; positive delays the highlight",
-            options: [-2000, -1500, -1000, -500, 0, 500, 1000, 1500, 2000],
-            format: function (v) {
-                return v === 0 ? "0 s" : (v > 0 ? "+" : "") + (v / 1000).toFixed(1) + " s"
-            }
-        },
-        {
-            key: "lyricsClickSeek",
-            section: "lyrics",
-            label: "Click to seek",
-            hint: "Click a timed line in either view to jump to that point in the track",
-            options: [true, false],
-        },
-
         // ---- Karaoke view ----
         //
         // The words' own surface: text sized to be read from a distance, its own
-        // highlight and alignment, and a cover that can share the view, sit
-        // behind it or stay away. The same size, alignment, header and highlight
-        // dress the words that share album view. The lines written above the
-        // words come first, each with its own switch, so they read as one group
-        // rather than as details of the text settings below.
+        // highlight and alignment, a symmetric frame with one vertical margin,
+        // and a cover that can share the view, sit behind it or stay away. The
+        // same size, alignment, header and highlight dress the words that share
+        // album view, and the shared behaviour -- spacing, dimming, resume and
+        // click-to-seek -- lives here too, so every lyric choice is on one tab.
+        // The lines written above the words come first, each with its own
+        // switch, so they read as one group rather than as details of the text
+        // settings below.
         {
-            key: "karaokeInfoArtist",
+            key: "karaokeInfoParts",
             section: "karaoke",
-            label: "Show artist",
-            hint: "Lead the header above the karaoke words and above the lyrics sharing album view with the track's artist",
-            options: [true, false],
-        },
-        {
-            key: "karaokeInfoTitle",
-            section: "karaoke",
-            label: "Show track title",
-            hint: "Write the playing track's title under its artist above the karaoke words and above the lyrics sharing album view, or lead with it when no artist is shown",
-            options: [true, false],
-        },
-        {
-            key: "karaokeInfoAlbum",
-            section: "karaoke",
-            label: "Show album",
-            hint: "Write the playing track's album name above the karaoke words and above the lyrics sharing album view",
-            options: [true, false],
-        },
-        {
-            key: "karaokeInfoDuration",
-            section: "karaoke",
-            label: "Show track length",
-            hint: "Write the playing track's duration above the karaoke words and above the lyrics sharing album view",
-            options: [true, false],
+            label: "Header details",
+            hint: "Choose what the header above the karaoke words says: the artist, the track title, its album and its length. Every lit word is shown; click one to turn it on or off",
+            options: ["artist", "title", "album", "duration"],
+            multiple: true,
+            format: function (v) {
+                return v === "artist" ? "Artist"
+                    : v === "title" ? "Title"
+                    : v === "album" ? "Album" : "Length"
+            }
         },
         {
             key: "karaokeInfoSize",
@@ -1695,6 +1693,44 @@ Item {
             label: "Alignment",
             hint: "Align the words left or centre them, in karaoke and beside album view's titles; those titles keep their own alignment",
             options: ["left", "center"],
+        },
+        {
+            key: "karaokeLyricsMargin",
+            section: "karaoke",
+            label: "Vertical margin",
+            hint: "Air above the header and below the last line together, in logical pixels scaled with the interface; zero runs the words flush top and bottom, the way album view's titles reach the strip",
+            options: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80],
+            format: function (v) { return v + " px" }
+        },
+        {
+            key: "lyricsSpacing",
+            section: "karaoke",
+            label: "Line spacing",
+            hint: "Gap between lyric lines in both views: tight, normal or airy",
+            options: [4, 8, 12],
+            format: function (v) { return v === 4 ? "Tight" : v === 8 ? "Normal" : "Airy" }
+        },
+        {
+            key: "lyricsDim",
+            section: "karaoke",
+            label: "Dim other lines",
+            hint: "How far the lines around a marked one fade back in both views",
+            options: ["subtle", "medium", "strong"],
+        },
+        {
+            key: "lyricsResume",
+            section: "karaoke",
+            label: "Resume after scroll",
+            hint: "How long either view waits after a manual scroll before returning to the playing line",
+            options: [5000, 15000, 0],
+            format: function (v) { return v === 0 ? "Never" : (v / 1000) + " s" }
+        },
+        {
+            key: "lyricsClickSeek",
+            section: "karaoke",
+            label: "Click to seek",
+            hint: "Click a timed line in either view to jump to that point in the track",
+            options: [true, false],
         },
         {
             key: "karaokeCover",
@@ -1768,16 +1804,50 @@ Item {
         if (entry.key === "musicDir") root.musicDirSaved = true
     }
 
-    // How a row prints its value. An entry only spells `format` out when the
+    // Turn one member of a multi-select row on or off. The stored set stays in
+    // the row's option order, so two paths that arrive at the same choice save
+    // and print the same array, and removing a member never leaves it twice.
+    function togglePart(entry, value) {
+        if (!entry || !isMulti(entry) || !isActive(entry)) return
+        var options = entry.options || []
+        if (options.indexOf(value) === -1) return
+        var current = valueFor(entry) || []
+        var wanted = current.indexOf(value) === -1
+        var next = []
+        for (var i = 0; i < options.length; i++) {
+            var opt = options[i]
+            if (opt === value) {
+                if (wanted) next.push(opt)
+            } else if (current.indexOf(opt) !== -1) {
+                next.push(opt)
+            }
+        }
+        assign(entry, next)
+        saveSoon()
+    }
+
+    // How one option of a row reads. An entry only spells `format` out when the
     // answer is not the obvious one: switches read on/off, a named choice reads
     // as a capitalised word, and a number prints bare unless it has a unit.
-    function textOf(entry) {
-        var value = valueFor(entry)
+    function optionText(entry, value) {
         if (entry.format) return entry.format(value)
         var first = entry.options && entry.options[0]
         if (typeof first === "boolean") return root.boolText(value)
         if (typeof first === "string") return root.titleText(value)
         return String(value)
+    }
+
+    // How a row prints the value it currently holds. A multi-select row joins
+    // its lit members, which is what a hint or a readout needs if it ever asks.
+    function textOf(entry) {
+        if (isMulti(entry)) {
+            var vals = valueFor(entry) || []
+            var words = []
+            for (var i = 0; i < vals.length; i++)
+                words.push(optionText(entry, vals[i]))
+            return words.join(", ")
+        }
+        return optionText(entry, valueFor(entry))
     }
 
     // A slider is anything numeric; everything else is a switch or a named
@@ -1786,6 +1856,24 @@ Item {
     function isSlider(entry) {
         var o = entry ? entry.options : null
         return !!(o && o.length > 0 && typeof o[0] === "number")
+    }
+
+    // A row that holds one of a short, named set of choices -- a switch, or a
+    // named enum like Alignment. The card draws every option at once so
+    // choosing is picking rather than cycling blind. Numeric rungs keep the
+    // slider, whose track is already the scale, and text or action rows are not
+    // a choice at all.
+    function isChoice(entry) {
+        var o = entry ? entry.options : null
+        return !!(o && o.length > 0 && !isSlider(entry)
+            && !isMulti(entry) && !isText(entry) && !isAction(entry))
+    }
+
+    // A row that holds several of its options at once. Each segment is a switch:
+    // the set stores the lit values in the row's own order, and the card lets a
+    // click or the keyboard turn one on or off without disturbing the rest.
+    function isMulti(entry) {
+        return !!(entry && entry.multiple === true)
     }
 
     // A free-text row, of which the music folder is currently the only one. It
@@ -1914,15 +2002,14 @@ Item {
 
     // The sections the card draws, in tab order, each a name and the tag its
     // entries carry. A section is one topic -- the player-wide choices, the
-    // now-playing strip, the cover art, the lyric choices the two word surfaces
-    // share, the three-pane library browser, album view and the words' own
-    // karaoke surface -- rather than one kind of control, so a slider and a
-    // switch sit together wherever their subject says they should.
+    // now-playing strip, the cover art, the three-pane library browser, album
+    // view and the words' own karaoke surface, which also carries the behaviour
+    // both word surfaces share -- rather than one kind of control, so a slider
+    // and a switch sit together wherever their subject says they should.
     readonly property var sections: [
         { tag: "general", name: "General" },
         { tag: "nowPlaying", name: "Now playing" },
         { tag: "artwork", name: "Artwork" },
-        { tag: "lyrics", name: "Lyrics" },
         { tag: "library", name: "Library view" },
         { tag: "album", name: "Album view" },
         { tag: "karaoke", name: "Karaoke view" }
@@ -2077,6 +2164,9 @@ Item {
     // with no effect and no way to see that it is doing anything.
     function cycle(entry, delta) {
         if (!entry || !isActive(entry)) return
+        // A multi-select row is toggled segment by segment, not cycled as a
+        // whole: stepping its array through the options would drop members.
+        if (isMulti(entry)) return
         var options = entry.options || []
         // A free-text row has nothing to cycle; the card opens its editor.
         if (options.length === 0) return

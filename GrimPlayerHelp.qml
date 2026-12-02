@@ -46,7 +46,6 @@ Item {
         { tag: "general", name: "General" },
         { tag: "nowPlaying", name: "Now playing" },
         { tag: "artwork", name: "Artwork" },
-        { tag: "lyrics", name: "Lyrics" },
         { tag: "library", name: "Library view" },
         { tag: "album", name: "Album view" },
         { tag: "karaoke", name: "Karaoke view" }
@@ -141,16 +140,6 @@ Item {
             ]
         },
         {
-            tag: "lyrics",
-            title: "Lyrics",
-            rows: [
-                { keys: "j   k / ↑ ↓", action: "Scroll a line" },
-                { keys: "PgUp  PgDn", action: "Scroll a page" },
-                { keys: "Home  End", action: "Top / bottom" },
-                { keys: "Click", action: "Seek to that line" }
-            ]
-        },
-        {
             tag: "library",
             title: "Library view",
             rows: [
@@ -179,6 +168,11 @@ Item {
             title: "Karaoke view",
             rows: [
                 { keys: "Alt + K", action: "Karaoke — toggle the lyrics-only view in the player" },
+                { keys: "↑ ↓ / k j", action: "Previous / next timed lyric line" },
+                { keys: "← → / h l", action: "Scroll the words up / down" },
+                { keys: "PgUp  PgDn", action: "Scroll a page" },
+                { keys: "Home  End", action: "Top / bottom" },
+                { keys: "Click", action: "Seek to that line" },
                 { keys: "Alt + O", action: "Background cover opacity" },
                 { keys: "Alt + P", action: "Now playing bar — off by default in karaoke" }
             ]

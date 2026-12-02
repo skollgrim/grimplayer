@@ -22,7 +22,7 @@ With **Adaptive colours** on, the panel follows the playing album's sleeve:
 shift picks the smaller form of the same bar, the way it does for the size keys. Karaoke starts barless regardless of it and has its own `Alt` + `P` state for the session. **Strip top gap** sets the air above the title from 0 to 24px, starting tight at 2px; the strip grows with it while the title and transport stay put. **Time size** simply picks Small or Regular. All are in Now playing.
 - **Keyboard style** — choose what letter keys do: `Find` jumps to a matching row as you type (the default), `Vim` uses `j/k/h/l/g/G` to navigate, and `Off` leaves letters inert while arrows still work. During a find, `Space` adds a word to the search instead of toggling playback. Typed letters, transport replies and MPD errors all share one position and size — **Notice position** under General puts them above the now-playing strip or in the middle of the tracks pane, and **Notice size** sets their text size together. In the tracks pane a number jumps to that track.
 - **Quiet track numbers** — the tracks pane writes `01.` or `01 -` before each title, and can hold the number back in the same muted ink as the durations.
-- **Lyrics** — embedded lyrics, a `.lrc`/`.txt` beside the track, or the shared `~/.lyrics` cache, read before anything is fetched; synced lyrics highlight the playing line, and can follow it. The words appear in karaoke or beside album view's titles, with one size, header and highlight choice under **Karaoke view**.
+- **Lyrics** — embedded lyrics, a `.lrc`/`.txt` beside the track, or the shared `~/.lyrics` cache, read before anything is fetched; synced lyrics highlight the playing line, and can follow it. The words appear in karaoke or beside album view's titles, with one size, header, margin and behaviour choice under **Karaoke view**.
 - **Karaoke** (`Alt` + `K`) — turns the open player into a lyrics-only view: large text, centred by default but configurable under **Karaoke view**, the current line bold while marking is on, everything else out of the way.
 - **Album view** (`Alt` + `A`) — a now-playing surface rather than a browser: the album's titles in large centred type, every track but the playing one held back, and the cover beside them. A small preview of the next album's cover sits above the bar, and the playing lyrics can share the surface. `Esc` returns to the browser.
 - **Extensive settings** (`Alt` + `S`) — layout, fonts, spacing, cover art, the album view, lyrics, themes, the music folder and optional features. The music folder types at a visible caret that the arrow keys move, `Ctrl+A` clears it, `Ctrl+V` pastes at the caret, and `~` means your home folder.
@@ -148,16 +148,29 @@ readout names the change that came along with the key you pressed.
 
 In the settings card: arrows or `hjkl` move — up/down walks the visible tab and
 wraps at its ends, left/right crosses the tabs — `Enter` (or `Space`) toggles a
-switch or opens a slider, `←` `→` (or `h` `l`) adjust the open slider, `g` / `G`
+switch, steps a named choice to its next option, or opens a slider or a
+multi-select row, `←` `→` (or `h` `l`) adjust the open slider or walk a row's
+lights, `g` / `G`
 jump to the first or last setting, `Backspace` resets the row under the caret, `R`
 resets everything, `?` switches to the key reference, `Esc` steps back out and `Q`
 closes. The visible tab follows the caret, and each tab remembers the row you
 left it on.
 
+A row that holds a short set of named choices — a switch's two states, an
+alignment, the highlight mode — draws every option across its control, with the
+held one filled, so the alternatives are all readable and a click picks one
+directly rather than pressing `Enter` until the wanted word comes round. A
+multi-select row such as **Details** or **Header details** uses the same track as
+a row of lights: every chosen piece is filled, each can be clicked off or on
+without disturbing the rest, and `Enter` opens the row so `←` `→` walk the lights
+and `Enter` / `Space` toggle the one under the cursor. Rows of numbers keep the
+slider, whose track is already the scale; a ladder of a dozen labels would read
+as noise.
+
 The card is cut into tabs by topic — General (library folder, keys, list wrapping,
-UI scale, card opacity, adaptive colours and fetching), Now playing (the strip), Artwork, Lyrics,
-Library view (the three-pane browser and its row type), Album view and Karaoke
-view — so a slider and a switch sit together
+UI scale, card opacity, adaptive colours and fetching), Now playing (the strip),
+Artwork, Library view (the three-pane browser and its row type), Album view and
+Karaoke view — so a slider and a switch sit together
 where their subject says they should, and a setting is always in the same place.
 A setting that only matters while another is on — a cover border's width, the
 artwork pane's position — stays on the card but is
@@ -165,18 +178,21 @@ greyed, sitting directly beneath the setting it waits on, so the row above is wh
 it is greyed and you never edit a value nothing reads. Its value is kept for when
 the parent comes back.
 
-In karaoke: `j` / `k` or `↑` / `↓` scroll a line, `PgUp` / `PgDn` a page,
-`Home` / `End` jump to the top or bottom, `Space` plays and pauses, and a click on
-a timed line seeks to it. `Esc` or `Q` leaves karaoke for the browser.
+In karaoke: `k` / `j` or `↑` / `↓` jump to the previous or next timed lyric
+line, `h` / `l` or `←` / `→` scroll the words up and down a line,
+`PgUp` / `PgDn` a page, `Home` / `End` jump to the top or bottom, `Space` plays
+and pauses, and a click on a timed line seeks to it. `Shift` + `←` / `→` still
+seeks ∓ 5 s. `Esc` or `Q` leaves karaoke for the browser.
 Scrolling by hand pauses following for the wait set under **Resume after
 scroll**; with that set to **Never** the words stay where you put them until the
-track changes. The lyrics beside album view's titles pause and resume the same
-way on a wheel scroll, and a timed line click seeks there too; the list keys
-still drive the record.
+track changes. A line jump moves the words back under the highlight even with
+that pause on, since asking for a particular line means seeing it. The lyrics
+beside album view's titles pause and resume the same way on a wheel scroll, and
+a timed line click seeks there too; the list keys still drive the record.
 
 In the key reference: it lists the browser keys and how to reach each screen,
 cut into the same topics as the settings card — General, Now playing, Artwork,
-Lyrics, Library view, Album view and Karaoke view — each key sitting under the
+Library view, Album view and Karaoke view — each key sitting under the
 topic whose settings it belongs to. A row of chips over the sheet filters it to
 one topic, and `←` / `→` (or `h` / `l`) walk those chips, wrapping past **All**;
 the sheet reopens on **All** at the top, since a filter is a look-up rather than
@@ -337,22 +353,22 @@ out. A manual scroll pauses following for the configured wait rather than
 fighting the wheel. Plain lyrics still display, just without a time to mark or
 seek to; clicking a timed line seeks to it.
 
-The lyric settings are split across two tabs. **Lyrics** holds only what both
-word surfaces share: line spacing, how far the lines around the current one dim,
-how long a manual scroll holds before following resumes, the global sync offset
-and click-to-seek. **Karaoke view** holds the choices the words themselves
-inherit wherever they appear: **Highlight** — marking the current line, with
-scrolling as a secondary value of that setting — text size as an offset from the
-theme, alignment, the header switches **Show artist**, **Show track title**,
-**Show album** and **Show track length**, and karaoke's cover placement — beside
-the lyrics, behind them as a low-opacity background, or nowhere — with the
-background's own size and opacity. Those word settings also dress the lyrics
-beside album view's titles; the album's titles keep their own alignment and
-type. The size offset runs from `-8` to `+8`, so the words can shrink below the
-theme as well as grow for a distant read. Fetching is a player-wide choice under
-**General**, not a word setting. Every lyric default keeps the two surfaces as
-they looked before the tabs existed; album view's own defaults are described
-below.
+Every lyric choice lives under **Karaoke view**, since the words themselves are
+that surface wherever they appear. It holds both what karaoke alone controls and
+what the two word surfaces share: line spacing, how far the lines around the
+current one dim, how long a manual scroll holds before following resumes,
+click-to-seek, alongside **Highlight** — marking the
+current line, with scrolling as a secondary value of that setting — text size as
+an offset from the theme, alignment, one **Header details** row whose **Artist**,
+**Title**, **Album** and **Length** pieces are lit or dark on their own, the
+words' vertical margin, and karaoke's cover placement — beside the lyrics, behind them
+as a low-opacity background, or nowhere — with the background's own size and
+opacity. Those word settings also dress the lyrics beside album view's titles;
+the album's titles keep their own alignment and type. The size offset runs from
+`-8` to `+8`, so the words can shrink below the theme as well as grow for a
+distant read. Fetching is a player-wide choice under **General**, not a word
+setting. Every lyric default keeps the two surfaces as they looked before the
+tabs existed; album view's own defaults are described below.
 
 **Album view** is its own tab, because those choices belong to the now-playing
 surface rather than to the lists or to the words: which pieces of the record's
@@ -377,24 +393,31 @@ large (centred by default, with its own alignment setting) — **Text size** und
 the words read from across the room, while the lyrics beside album view's titles
 use the same offset without that boost. The current line is marked by default —
 **Highlight** chooses whether it is followed, marked in place, or not marked at
-all. The track
+all. **Vertical margin** under Karaoke view sets the air above the header and
+below the last line together, in logical pixels scaled with the interface; one
+value moves both ends, so the frame stays symmetric, and zero runs the words
+flush top and bottom, letting them reach the playing strip the way album view's
+titles do. The track
 header sits directly above the words as one centred block, the way album details
-sit above the titles, rather than being pinned high in the pane. **Show artist**
-leads it, and **Show track title**, **Show album** and **Show track length**
-are one credit line under the artist — `title · album · length` — so any switch
-can stand alone and a missing piece drops out without leaving a separator; with
-no artist shown, the track title takes the heading. The rows borrow
-**Detail style** from Album view, so karaoke's heading takes the same ink as the
-record's caption while the credit line stays muted, and **Info text size** under
-Karaoke view sets their pixel size on its own slider, resting at 12px. A set too
-long to fit puts the header at the top and scrolls the words beneath it. The **Cover** setting puts a
+sit above the titles, rather than being pinned high in the pane. The lit pieces
+of **Header details** share one byline — **Artist** and **Title** read
+`artist – title` — so the performance is named at a glance, while **Album** and
+**Length** form one credit line under it — `album · length` — so any piece can
+stand alone and a missing one drops out without leaving a separator or a
+dangling dash. With no artist lit the title heads the line; with no title the
+artist stands alone. The header is always drawn as a label: the performance line
+takes the panel's ink at a medium weight and the credit line stays muted, the
+same look as album view's caption. **Info text size** under Karaoke view sets
+their pixel size on its own slider, resting at 12px. A set too long to fit puts
+the header at the top and scrolls the words beneath it.
+The **Cover** setting puts a
 full-size cover to the right of the lyrics, matching the artwork pane at full
 size, which shifts the text left into the room that leaves; in **Background** it
 lays the cover over the view at the chosen size and opacity with the lyrics on
 top, and **Hidden** leaves the text centred on its own. It is a view of the same
 window, toggled exactly like `Alt` + `A` — press it again to go back to the
 browser, or press `Alt` + `A` to step straight to album view. The shared
-settings still apply where they make sense — spacing, dimming, resume, offset,
+settings still apply where they make sense — spacing, dimming, resume,
 click-to-seek — and the word settings under **Karaoke view** are the one choice
 for both surfaces. `Esc` or `Q`
 also returns to the browser. The view is remembered: closing and reopening the
@@ -425,22 +448,25 @@ straight to karaoke. `Alt` + `P` hides
 the now-playing bar here too, giving the record the whole panel. Clicking a title
 plays it at once, rather than selecting it and waiting for `Enter`. Nothing
 playing leaves the current selection in place, so the view still has an album to
-show. The record's caption is two lines. **Show artist** writes the artist as
-the heading, taking the panel's ink under **Detail style**'s label and heading
-looks while the sleeve-label style leaves it muted; without an artist the album
-name takes that line. **Show album**, **Show year** and **Show album length**
-are one credit line under it — `album · year · length`, cited in that order —
-rather than three rows, so any switch can stand alone and a missing piece drops
-out without leaving a separator. **Detail style** picks a muted sleeve label, a
-heavier label or a small heading — the default — and **Detail size** sets the
-type in pixels from 6px up, resting at 12px; unlike the old combined row, size
-and weight no longer move together. The style row also dresses karaoke's header,
-so the two surfaces read the same way; their sizes are separate, with karaoke's
-own **Info text size** slider under Karaoke view. Both ask the theme font for its
-slashed zero, keeping JetBrains Mono's letterforms without the dot inside `0`. The caption follows **Track alignment** and
-sits just above the first title: the two are centred as one block, with a little
-more air below the credit line than between the two, so the gap does not grow
-with the length of the album. `Up next text` now sizes only the
+show. The record's caption is two lines. **Details** is one row of lights —
+**Artist**, **Album**, **Year** and **Length** — and every lit piece is written.
+The artist takes the heading, in the panel's ink at a medium weight; without one
+the album name takes that line. Album, year and running time are one credit line
+under it — `album · year · length`, cited in that order — rather than three
+rows, so any piece can stand alone and a missing one drops out without leaving a
+separator. The caption is always drawn as a label now, so **Detail size** is its
+only appearance knob: pixels from 6px up, resting at 12px. Karaoke's header uses
+the same label look, with its own **Info text size** slider under Karaoke view.
+Both ask the theme font for its slashed zero, keeping JetBrains Mono's
+letterforms without the dot inside `0`.
+The caption follows **Track alignment**. **Info position** keeps it just above
+the first title, centred with the list as one block, or pins it to the top of the
+column at the reading margin, level with a full-size cover's top edge. Pinned,
+the details hold still while the album changes and a short record centres below
+them instead of dragging the heading down; the now-playing bar can then shrink
+to just the seeker without losing the record's name. In either position there is
+a little more air below the credit line than between the two, so the heading
+does not read as another row. `Up next text` now sizes only the
 *Up next* label and the MPD status line, resting at `+4 px`. The same tab's
 `Track title size` and `Track spacing` set the type size and the gap between
 titles for album view alone, so the browser's `Rows` no longer changes them;

@@ -120,15 +120,6 @@ check("activeIndex: the quarter second of lead", () => {
     assert.equal(Lyrics.activeIndex(timed, 4.74), -1)
 })
 
-check("activeIndex: a positive offset delays the highlight", () => {
-    assert.equal(Lyrics.activeIndex(timed, 10, 1000), 0)
-    assert.equal(Lyrics.activeIndex(timed, 11, 1000), 1)
-})
-
-check("activeIndex: a negative offset advances it", () => {
-    assert.equal(Lyrics.activeIndex(timed, 9, -1000), 1)
-})
-
 check("activeIndex: an LRC offset moves the line with the music", () => {
     const shifted = Lyrics.parse("[offset:+500]\n[00:10.00] early")
     assert.equal(Lyrics.activeIndex(shifted, 9.2), -1)
@@ -138,6 +129,49 @@ check("activeIndex: an LRC offset moves the line with the music", () => {
 check("activeIndex: plain lines never become the active one", () => {
     assert.equal(Lyrics.activeIndex(lines([[-1, "a"], [-1, "b"]]), 100), -1)
     assert.equal(Lyrics.activeIndex(lines([[-1, "a"], [5, "b"]]), 1), -1)
+})
+
+// ---- lineTarget ----
+
+check("lineTarget: forward from before the first line, backward nowhere", () => {
+    assert.equal(Lyrics.lineTarget(timed, 0, 1), 5)
+    assert.equal(Lyrics.lineTarget(timed, 0, -1), -1)
+})
+
+check("lineTarget: next and previous around the playing line", () => {
+    assert.equal(Lyrics.lineTarget(timed, 6, 1), 10)
+    assert.equal(Lyrics.lineTarget(timed, 6, -1), 5)
+    assert.equal(Lyrics.lineTarget(timed, 11, 1), 15)
+    assert.equal(Lyrics.lineTarget(timed, 11, -1), 5)
+})
+
+check("lineTarget: the ends stop or restart", () => {
+    assert.equal(Lyrics.lineTarget(timed, 20, 1), -1)
+    // At the first line, backward restarts it rather than refusing.
+    assert.equal(Lyrics.lineTarget(timed, 5, -1), 5)
+})
+
+check("lineTarget: an LRC offset moves the seek with the words", () => {
+    const shifted = Lyrics.parse("[offset:-1000]\n[00:10.00] early\n[00:12.00] later")
+    assert.equal(Lyrics.lineTarget(shifted, 11.5, 1), 13)
+    assert.equal(Lyrics.lineTarget(shifted, 11.5, -1), 11)
+})
+
+check("lineTarget: plain lines have no moment to seek to", () => {
+    const plain = lines([[-1, "a"], [-1, "b"]])
+    assert.equal(Lyrics.lineTarget(plain, 0, 1), -1)
+    assert.equal(Lyrics.lineTarget(plain, 0, -1), -1)
+})
+
+check("lineTarget: trailing plain lines are skipped", () => {
+    const mixed = lines([[5, "one"], [10, "two"], [-1, "outro"]])
+    assert.equal(Lyrics.lineTarget(mixed, 10, 1), -1)
+    assert.equal(Lyrics.lineTarget(mixed, 10, -1), 5)
+})
+
+check("lineTarget: no lines has nowhere to go", () => {
+    assert.equal(Lyrics.lineTarget([], 0, 1), -1)
+    assert.equal(Lyrics.lineTarget(null, 0, -1), -1)
 })
 
 // ---- scroll arithmetic ----

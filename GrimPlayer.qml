@@ -748,6 +748,13 @@ Item {
     // Karaoke's reading surface shares the album view's margin, so both frame
     // their art the same way. Only the library pane follows Cover padding.
     readonly property int karaokeMargin: root.readingMargin
+    // The words keep their own vertical inset inside that frame: one logical
+    // value scaled with the interface, applied to the top and bottom together
+    // so the frame stays symmetric. It does not move the side cover or the
+    // words beside album view's titles. Zero runs the words flush top and
+    // bottom, letting them reach the strip as album view's titles do.
+    readonly property int karaokeLyricsMargin: Math.round(
+        prefs.karaokeLyricsMargin * prefs.uiScale)
     readonly property int karaokeCoverGap: Math.round(10 * prefs.uiScale)
     // The side cover's width plus the gap before the text. Reserved as a right
     // margin so the lyrics centre in the room left over, which is what moves
@@ -1347,12 +1354,13 @@ Item {
     // scanned still gets a length; zero means there is nothing to write.
     readonly property string lyricsTrackDuration: root.duration > 0
         ? root.formatTime(root.duration) : ""
-    // The header is a name and one credit line, the way album view's caption
-    // is: the artist leads and the title, album and length are cited under it.
-    // Credits.compose also lets the title take the heading when no artist is
-    // shown, and keeps the "Lyrics" fallback for a surface opened before
-    // anything is playing.
-    readonly property var lyricsPlate: Credits.compose(
+    // The header names the performance, unlike album view's caption which
+    // names the record: the artist and track title share one byline, and the
+    // album and length are cited under it. Credits.composeTrack lets either
+    // half of the byline stand alone when the other is hidden or untagged, and
+    // keeps the "Lyrics" fallback for a surface opened before anything is
+    // playing.
+    readonly property var lyricsPlate: Credits.composeTrack(
         { text: root.lyricsTrackArtist, shown: prefs.karaokeInfoArtist },
         { text: root.lyricsTrackTitle, shown: prefs.karaokeInfoTitle },
         [
@@ -1365,14 +1373,9 @@ Item {
     readonly property bool lyricsMetaVisible: root.lyricsPlate.metaVisible
     readonly property string lyricsMetaText: root.lyricsPlate.meta
 
-    // Both headers borrow album view's detail look: the same style, the same
-    // inked heading and muted credit line, and the same short gap above the
-    // words. Their pixel sizes are separate now, so karaoke can be read at its
-    // own distance.
-    readonly property var lyricsDetailStyle: prefs.albumDetailStyle
-    readonly property bool lyricsDetailLabel: root.lyricsDetailStyle === "label"
-        || root.lyricsDetailStyle === "heading"
-    readonly property bool lyricsDetailHeading: root.lyricsDetailStyle === "heading"
+    // Both headers are drawn as labels: the same inked heading and muted credit
+    // line, and the same short gap above the words. Their pixel sizes are
+    // separate, so karaoke can be read at its own distance.
     readonly property int lyricsDetailTitleFont: Math.max(6,
         Math.round(prefs.karaokeInfoSize * prefs.uiScale))
     readonly property int lyricsDetailRowFont: Math.max(6,
@@ -1462,11 +1465,9 @@ Item {
     // playback timer moves the highlight, and again when a paused reader lets
     // following resume. Only the "follow" value scrolls, on either surface;
     // "highlight" marks the line in place, and "off" does not track it.
-    function scrollToCurrentLyric() {
-        if (!root.lyricsSurfaceActive || !root.lyricsFollowing) return
-        if (root.activeFollowPaused) return
-        if (root.currentLyricLine < 0) return
-        var item = lyricsRepeater.itemAt(root.currentLyricLine)
+    function scrollToLyricIndex(index) {
+        if (index < 0) return
+        var item = lyricsRepeater.itemAt(index)
         if (!item) return
         var target = Lyrics.scrollTarget(item.y, item.height,
             lyricsFlick.height, lyricsFlick.contentHeight)
@@ -1475,6 +1476,26 @@ Item {
         lyricsScrollAnim.from = lyricsFlick.contentY
         lyricsScrollAnim.to = target
         lyricsScrollAnim.start()
+    }
+
+    function scrollToCurrentLyric() {
+        if (!root.lyricsSurfaceActive || !root.lyricsFollowing) return
+        if (root.activeFollowPaused) return
+        root.scrollToLyricIndex(root.currentLyricLine)
+    }
+
+    // Karaoke's line step. Seeking is the jump, but the point is to see the
+    // chosen line, so this pulls it into view even when following is set to mark
+    // only, and clears karaoke's manual-scroll pause. Plain lyrics carry no
+    // times; the keys then do nothing rather than guessing at a scroll.
+    function seekLyricLine(direction) {
+        var target = Lyrics.lineTarget(root.lyricsLines, root.elapsed, direction)
+        if (target < 0) return false
+        if (root.seekToSeconds(target) < 0) return false
+        root.karaokeFollowPaused = false
+        root.currentLyricLine = Lyrics.activeIndex(root.lyricsLines, target)
+        root.scrollToLyricIndex(root.currentLyricLine)
+        return true
     }
 
     // Keyboard scrolling. Any manual movement pauses following for a few
@@ -1661,6 +1682,22 @@ Item {
         var target = prefs.activeIndexNear(cat, idx, step)
         if (target >= 0) settingIndex = target
         settingsEditMode = false
+    }
+
+    // The settings card owns the multi-select cursor, but qmllint only sees the
+    // loader's item as a QObject, so a direct call everywhere would flag each
+    // method. These two go through a dynamic lookup with a shape check, the same
+    // way the panel reaches optional shell services.
+    function moveSettingPart(delta) {
+        var card = settingsLoader.item
+        if (!card || typeof card["movePart"] !== "function") return
+        card["movePart"](delta)
+    }
+
+    function toggleSettingPart() {
+        var card = settingsLoader.item
+        if (!card || typeof card["togglePart"] !== "function") return
+        card["togglePart"]()
     }
 
     // Left/right cross the tabs, landing on the row the caret last held there
@@ -2003,9 +2040,10 @@ Item {
         return m === 0 ? h + " hr" : h + " hr " + m + " min"
     }
 
-    // The pieces of the album caption. Each has its own switch now, so the panel
-    // hands AlbumView the words and lets it decide which rows to draw. Helpers
-    // stay here because the library shape belongs to the panel, not the view.
+    // The pieces of the album caption. Which are lit is one stored set, so the
+    // panel hands AlbumView the words and lets it decide which rows to draw.
+    // Helpers stay here because the library shape belongs to the panel, not the
+    // view.
     function albumNameText(album) {
         return album && album.name ? album.name : ""
     }
@@ -2156,7 +2194,8 @@ Item {
                     showArtist: prefs.albumInfoArtist
                     showYear: prefs.albumInfoYear
                     showDuration: prefs.albumInfoDuration
-                    infoStyle: prefs.albumDetailStyle
+                    infoPlace: prefs.albumInfoPosition
+                    infoTop: root.readingMargin
                     infoSize: prefs.albumInfoSize
                     emptyText: root.albumViewEmptyText
                     isCurrent: function (item) {
@@ -2208,9 +2247,15 @@ Item {
                         anchors.leftMargin: root.karaokeView
                             ? root.karaokeMargin : Math.round(24 * prefs.uiScale)
                         anchors.topMargin: root.karaokeView
-                            ? root.karaokeMargin : Math.round(24 * prefs.uiScale)
+                            ? root.karaokeLyricsMargin : Math.round(24 * prefs.uiScale)
+                        // The one vertical margin is applied to both ends, so
+                        // the words stay in a symmetric frame; zero starts
+                        // flush, the way album view lets the titles run to the
+                        // strip. The lyrics beside album view's titles keep
+                        // their inset, since they share the frame with the
+                        // record.
                         anchors.bottomMargin: root.karaokeView
-                            ? root.karaokeMargin : Math.round(24 * prefs.uiScale)
+                            ? root.karaokeLyricsMargin : Math.round(24 * prefs.uiScale)
                         // The side cover's column is held back from the text, so
                         // centring happens in the remaining width and the lyrics
                         // move left as the art appears.
@@ -2225,8 +2270,9 @@ Item {
                         // line instead of being pinned high; a set too long to fit
                         // puts the header at the top and scrolls the words beneath
                         // it. Beside album view's titles the block starts at the
-                        // top of its column. Both borrow the record's detail style
-                        // and size.
+                        // top of its column. Both are drawn as labels, with the
+                        // same inked heading and muted credit line; their sizes
+                        // are set apart.
                         Item {
                             id: lyricsStage
                             Layout.fillWidth: true
@@ -2245,8 +2291,7 @@ Item {
                                 y: lyricsStage.blockTop
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: root.lyricsColumnWidth
-                                spacing: Math.round(
-                                    (root.lyricsDetailHeading ? 4 : 2) * prefs.uiScale)
+                                spacing: Math.round(2 * prefs.uiScale)
 
                                 Text {
                                     objectName: "lyricsDetailHeading"
@@ -2255,22 +2300,18 @@ Item {
                                     text: root.lyricsHeadingText
                                     textFormat: Text.PlainText
                                     horizontalAlignment: root.lyricsTextAlign
-                                    color: root.lyricsDetailHeading
-                                        || root.lyricsDetailLabel
-                                        ? theme.foreground : theme.muted
-                                    opacity: root.lyricsDetailLabel ? 0.92 : 1.0
+                                    color: theme.foreground
+                                    opacity: 0.92
                                     font.family: root.themeFont.family
                                     font.features: { "zero": 1 }
                                     font.pixelSize: root.lyricsDetailTitleFont
-                                    font.weight: root.lyricsDetailHeading ? Font.DemiBold
-                                        : root.lyricsDetailLabel ? Font.Medium : Font.Normal
-                                    font.letterSpacing: root.lyricsDetailHeading ? 0.2
-                                        : root.lyricsDetailLabel ? 0.4 : 0.6
+                                    font.weight: Font.Medium
+                                    font.letterSpacing: 0.4
                                     elide: Text.ElideRight
                                 }
 
-                                // The title, album and length are one credit
-                                // line under the artist, not a stack of rows.
+                                // The album and length are one credit line
+                                // under the performance, not a stack of rows.
                                 Text {
                                     objectName: "lyricsDetailMeta"
                                     width: parent.width
@@ -2279,15 +2320,12 @@ Item {
                                     textFormat: Text.PlainText
                                     horizontalAlignment: root.lyricsTextAlign
                                     color: theme.muted
-                                    opacity: root.lyricsDetailHeading ? 0.9
-                                        : root.lyricsDetailLabel ? 0.85 : 0.75
+                                    opacity: 0.85
                                     font.family: root.themeFont.family
                                     font.features: { "zero": 1 }
                                     font.pixelSize: root.lyricsDetailRowFont
-                                    font.weight: root.lyricsDetailHeading
-                                        || root.lyricsDetailLabel ? Font.Medium : Font.Normal
-                                    font.letterSpacing: root.lyricsDetailHeading ? 0.2
-                                        : root.lyricsDetailLabel ? 0.4 : 0.6
+                                    font.weight: Font.Medium
+                                    font.letterSpacing: 0.4
                                     elide: Text.ElideRight
                                 }
                             }
@@ -3205,6 +3243,7 @@ Item {
                     var isNumeric = editable && prefs.isSlider(entry)
                     var isText = editable && prefs.isText(entry)
                     var isAction = editable && prefs.isAction(entry)
+                    var isMulti = editable && prefs.isMulti(entry)
 
                     switch (event.key) {
                     case Qt.Key_Escape:
@@ -3232,29 +3271,42 @@ Item {
 
                     case Qt.Key_Left:
                     case Qt.Key_H:
-                        if (root.settingsEditMode) root.changeSetting(-1)
-                        else root.moveSettingTabs(-1)
+                        if (root.settingsEditMode) {
+                            if (isMulti) root.moveSettingPart(-1)
+                            else root.changeSetting(-1)
+                        } else root.moveSettingTabs(-1)
                         break
                     case Qt.Key_Right:
                     case Qt.Key_L:
-                        if (root.settingsEditMode) root.changeSetting(1)
-                        else root.moveSettingTabs(1)
+                        if (root.settingsEditMode) {
+                            if (isMulti) root.moveSettingPart(1)
+                            else root.changeSetting(1)
+                        } else root.moveSettingTabs(1)
                         break
 
                     case Qt.Key_Return:
                     case Qt.Key_Enter:
-                        if (root.settingsEditMode) root.settingsEditMode = false
-                        else if (isNumeric || isText) root.settingsEditMode = true
-                        else if (isAction) prefs.triggerAction(entry)
+                        if (root.settingsEditMode) {
+                            // A multi-select row stays open while it is toggled:
+                            // its whole point is turning several lights on or
+                            // off, and Esc is the way out.
+                            if (isMulti) root.toggleSettingPart()
+                            else root.settingsEditMode = false
+                        } else if (isNumeric || isText || isMulti) {
+                            root.settingsEditMode = true
+                        } else if (isAction) prefs.triggerAction(entry)
                         else root.changeSetting(1)
                         break
                     case Qt.Key_Space:
                         // A free-text row opens with Enter: Space belongs in a
                         // path, and starting an editor on it would surprise.
                         // Action rows activate on Enter/Space like a button.
-                        if (root.settingsEditMode) root.settingsEditMode = false
-                        else if (isNumeric) root.settingsEditMode = true
-                        else if (isAction) prefs.triggerAction(entry)
+                        if (root.settingsEditMode) {
+                            if (isMulti) root.toggleSettingPart()
+                            else root.settingsEditMode = false
+                        } else if (isNumeric || isMulti) {
+                            root.settingsEditMode = true
+                        } else if (isAction) prefs.triggerAction(entry)
                         else if (!isText) root.changeSetting(1)
                         break
 
@@ -3302,6 +3354,12 @@ Item {
                 // selection, and Enter could start a different track while the
                 // reader was looking at the words.
                 if (root.karaokeView) {
+                    // Every Alt and Ctrl chord was either handled above or
+                    // belongs to the browser; karaoke only answers bare keys.
+                    if (alt || ctrl) {
+                        event.accepted = true
+                        return
+                    }
                     var page = Math.max(1, Math.round(lyricsFlick.height * 0.9))
                     switch (event.key) {
                     case Qt.Key_Escape:
@@ -3310,13 +3368,16 @@ Item {
                         // rather than for whatever was underneath it.
                         root.karaokeView = false
                         break
-                    case Qt.Key_Down:
-                    case Qt.Key_J:
-                        root.scrollLyricsBy(root.lyricsScrollStep)
-                        break
+                    // The vertical keys step through the song; the horizontal
+                    // ones scroll the view a line, the way the arrows used to.
+                    // Shift still seeks, so the old ±5 s chord stays put.
                     case Qt.Key_Up:
                     case Qt.Key_K:
-                        root.scrollLyricsBy(-root.lyricsScrollStep)
+                        root.seekLyricLine(-1)
+                        break
+                    case Qt.Key_Down:
+                    case Qt.Key_J:
+                        root.seekLyricLine(1)
                         break
                     case Qt.Key_PageDown:
                         root.scrollLyricsBy(page)
@@ -3331,10 +3392,14 @@ Item {
                         root.scrollLyricsToEdge(1)
                         break
                     case Qt.Key_Left:
+                    case Qt.Key_H:
                         if (shift) root.seekBy(-5)
+                        else root.scrollLyricsBy(-root.lyricsScrollStep)
                         break
                     case Qt.Key_Right:
+                    case Qt.Key_L:
                         if (shift) root.seekBy(5)
+                        else root.scrollLyricsBy(root.lyricsScrollStep)
                         break
                     case Qt.Key_Space:
                         root.mpd && root.mpd.togglePlay()
@@ -3944,7 +4009,7 @@ Item {
         running: root.lyricsSurfaceActive && root.lyricsMarking
                  && root.lyricsLines && root.lyricsLines.length > 0
         onTriggered: {
-            var best = Lyrics.activeIndex(root.lyricsLines, root.elapsed, prefs.lyricsOffset)
+            var best = Lyrics.activeIndex(root.lyricsLines, root.elapsed)
             if (best !== root.currentLyricLine) root.currentLyricLine = best
         }
     }

@@ -16,8 +16,7 @@ function parse(text) {
     var lines = source.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n")
     var out = []
     // LRC's global offset is a timing directive, not just metadata: positive
-    // means the words run early, so every timestamp moves back by that much. The
-    // user's own sync offset is applied separately by activeIndex() at playback.
+    // means the words run early, so every timestamp moves back by that much.
     var offsetRe = /\[offset:\s*([+-]?\d+)\s*\]/gi
     var offsetMatch
     var shift = 0
@@ -73,11 +72,11 @@ function parse(text) {
 
 // Index of the last timed line the clock has reached, or -1 before the first
 // one. The quarter second of lead lets a line light up as it is sung rather
-// than after the word has gone by. offsetMs is the user's sync offset: positive
-// means the lyrics run early, so the highlight is delayed.
-function activeIndex(lines, elapsed, offsetMs) {
+// than after the word has gone by. Any LRC offset is already baked into the
+// timestamps by parse().
+function activeIndex(lines, elapsed) {
     if (!lines || lines.length === 0) return -1
-    var at = (Number(elapsed) || 0) - (Number(offsetMs) || 0) / 1000
+    var at = Number(elapsed) || 0
     var best = -1
     for (var i = 0; i < lines.length; i++) {
         var t = Number(lines[i].time)
@@ -87,6 +86,38 @@ function activeIndex(lines, elapsed, offsetMs) {
         else break
     }
     return best
+}
+
+// The first line from `start`, moving by `step`, that carries a time; or -1.
+// Plain lines have no moment to jump to, so they are passed over.
+function nextTimed(lines, start, step) {
+    for (var i = start; i >= 0 && i < lines.length; i += step) {
+        if (Number(lines[i].time) >= 0) return i
+    }
+    return -1
+}
+
+// Where to seek for a line step in karaoke. direction < 0 is the previous line,
+// anything else the next. The current line is the one the clock has reached;
+// before the first timed line, forward jumps to it. Stepping back from the first
+// line restarts that line, which is more useful than refusing at the top. Returns
+// -1 when there is no timed line in that direction.
+function lineTarget(lines, elapsed, direction) {
+    if (!lines || lines.length === 0) return -1
+    var step = direction < 0 ? -1 : 1
+    var at = activeIndex(lines, elapsed)
+    var index = -1
+    if (at < 0) {
+        if (step < 0) return -1
+        index = nextTimed(lines, 0, 1)
+    } else {
+        index = nextTimed(lines, at + step, step)
+        if (index < 0 && step < 0 && at === 0) index = 0
+    }
+    if (index < 0 || index >= lines.length) return -1
+    var time = Number(lines[index].time)
+    if (!(time >= 0)) return -1
+    return Math.max(0, time)
 }
 
 // Where the view has to scroll for a line to sit in the middle of the visible
@@ -171,6 +202,7 @@ if (typeof module !== "undefined" && module.exports) {
     module.exports = {
         parse: parse,
         activeIndex: activeIndex,
+        lineTarget: lineTarget,
         scrollTarget: scrollTarget,
         scrollBy: scrollBy,
         scrollEdge: scrollEdge,

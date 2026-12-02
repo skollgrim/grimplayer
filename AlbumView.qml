@@ -57,12 +57,18 @@ Item {
     property bool showArtist: true
     property bool showYear: true
     property bool showDuration: true
-    // How the caption reads and how large it is. It follows the titles'
-    // alignment and sits just above them.
-    property string infoStyle: "heading"
+    // How large the caption is. It follows the titles' alignment and sits just
+    // above them. The caption is always drawn as a label: the artist takes the
+    // panel's ink at a medium weight, and the credit line beneath stays muted.
     property int infoSize: 12
-    readonly property bool infoLabel: root.infoStyle === "label" || root.infoStyle === "heading"
-    readonly property bool infoHeading: root.infoStyle === "heading"
+    // Where the caption sits. "titles" keeps it directly above the centred
+    // titles as one block, so it moves with the album's length. "top" pins it to
+    // the top of the column at the reading margin, where it holds still and
+    // lines up with the artwork's frame; the titles then centre in the room it
+    // leaves. The panel supplies the margin so the two surfaces use one frame.
+    property string infoPlace: "titles"
+    property int infoTop: 0
+    readonly property bool infoPinned: root.infoPlace === "top" && root.captionVisible
 
     // Shown when the column has no rows. The panel supplies the reason -- still
     // connecting, loading, or an album with no tracks -- so the empty surface
@@ -158,6 +164,17 @@ Item {
     readonly property int blockHeight: (root.captionVisible
         ? caption.height + root.detailGap : 0) + column.implicitHeight
     readonly property int blockTop: LayoutMath.centeredOffset(root.height, root.blockHeight)
+    // The pinned caption takes the panel's reading margin instead of the block's
+    // centred top; the list still hangs from the caption's bottom in both modes.
+    readonly property int captionTop: root.infoPinned ? root.infoTop : root.blockTop
+    readonly property int listTop: root.captionTop
+        + (root.captionVisible ? caption.height + root.detailGap : 0)
+    // A pinned caption is a fixed header, so a short album centres in the room
+    // below it rather than hanging from the top of that room. When the album is
+    // longer than the room the offset falls to zero and the list scrolls.
+    readonly property int listOffset: root.infoPinned
+        ? Math.max(0, Math.round((root.height - root.listTop - column.implicitHeight) / 2))
+        : 0
 
     // The playing row is the anchor; the caret is the row the user is about to
     // act on. Both are stronger than the rest, and the caret is the stronger of
@@ -210,12 +227,12 @@ Item {
     Column {
         id: caption
         objectName: "caption"
-        y: root.blockTop
+        y: root.captionTop
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.horizontalCenterOffset: root.alignLeft ? root.textOffset : 0
         width: root.textWidth
         height: root.captionVisible ? implicitHeight : 0
-        spacing: Math.round((root.infoHeading ? 4 : 2) * root.uiScale)
+        spacing: Math.round(2 * root.uiScale)
         visible: root.captionVisible
 
         Text {
@@ -224,22 +241,18 @@ Item {
             visible: root.headingText !== ""
             text: root.headingText
             textFormat: Text.PlainText
-            // The artist names the record first, so it takes the panel's ink;
-            // the style still decides how loud it is. A muted style keeps the
-            // old sleeve-label look, label steps up to the foreground at
-            // Medium, and heading is the foreground at DemiBold.
-            color: root.infoHeading || root.infoLabel
-                ? root.colForeground : root.colMuted
-            opacity: root.infoLabel ? 0.92 : 1.0
+            // The artist names the record first, so it takes the panel's ink at
+            // the label's medium weight; the credit line below stays muted.
+            color: root.colForeground
+            opacity: 0.92
             font.family: root.themeFont.family
             // Keep the theme's face but ask it for the slashed zero: JetBrains
             // Mono's resting zero has a dot in the middle, which reads oddly in
             // a year or a duration. Other faces without the feature ignore it.
             font.features: { "zero": 1 }
             font.pixelSize: root.infoTitleFont
-            font.weight: root.infoHeading ? Font.DemiBold
-                : root.infoLabel ? Font.Medium : Font.Normal
-            font.letterSpacing: root.infoHeading ? 0.2 : root.infoLabel ? 0.4 : 0.6
+            font.weight: Font.Medium
+            font.letterSpacing: 0.4
             horizontalAlignment: root.textAlignment
             elide: Text.ElideRight
         }
@@ -254,12 +267,12 @@ Item {
             text: root.metaText
             textFormat: Text.PlainText
             color: root.colMuted
-            opacity: root.infoHeading ? 0.9 : root.infoLabel ? 0.85 : 0.75
+            opacity: 0.85
             font.family: root.themeFont.family
             font.features: { "zero": 1 }
             font.pixelSize: root.infoRowFont
-            font.weight: root.infoHeading ? Font.Medium : Font.Normal
-            font.letterSpacing: root.infoHeading ? 0.2 : root.infoLabel ? 0.4 : 0.6
+            font.weight: Font.Medium
+            font.letterSpacing: 0.4
             horizontalAlignment: root.textAlignment
             elide: Text.ElideRight
         }
@@ -273,22 +286,25 @@ Item {
         // Explicit geometry, not anchors that switch between the caption and the
         // panel: a conditional top anchor kept the old full-height bounds when a
         // caption was enabled, so the first title rows sat underneath it. The
-        // caption and the list now share the same centred block.
-        y: root.blockTop + (root.captionVisible ? caption.height + root.detailGap : 0)
+        // caption and the list now share the same centred block, or the list
+        // hangs from a pinned caption.
+        y: root.listTop
         height: Math.max(0, parent.height - y)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         contentWidth: width
-        contentHeight: Math.max(column.implicitHeight, height)
+        contentHeight: Math.max(column.implicitHeight + root.listOffset, height)
 
         Column {
             id: column
             objectName: "column"
             width: flick.width
             // The surrounding block is centred as a whole, so the rows start at
-            // the top here and the first one sits just below the caption. When
-            // the album is too tall the block top is zero and the list scrolls.
-            y: 0
+            // the top here and the first one sits just below the caption. With
+            // the caption pinned, a short album is centred in the room below it
+            // by listOffset. When the album is too tall the offset is zero and
+            // the list scrolls.
+            y: root.listOffset
             spacing: root.rowGap
 
             Repeater {
