@@ -2264,12 +2264,12 @@ Item {
                             + root.karaokeTextRightInset
                         spacing: Math.round(12 * prefs.uiScale)
 
-                        // The header and the words are one block, the way album
+                        // The heading and the words are one block, the way album
                         // details and titles are. In karaoke the pair is centred
-                        // in the pane by default, so the details sit directly above
-                        // the first line; Info position can pin the header at the
+                        // in the pane by default, so the heading sits directly above
+                        // the first line; Heading position can pin it at the
                         // top instead, leaving the words to scroll beneath it. A
-                        // set too long to fit puts the header at the top either
+                        // set too long to fit puts the heading at the top either
                         // way. Beside album view's titles the block starts at the
                         // top of its column. Both are drawn as labels, with the
                         // same inked heading and muted credit line; their sizes
@@ -2282,9 +2282,9 @@ Item {
                             readonly property int headerGap: Math.round(10 * prefs.uiScale)
                             readonly property int blockHeight: lyricsHeader.height
                                 + headerGap + lyricsColumn.implicitHeight
-                            // Info position mirrors album view's caption. "Above
-                            // lyrics" centres the header and words as one block;
-                            // "Top" pins the header at the words' top margin and
+                            // Heading position mirrors album view's heading. "Above
+                            // lyrics" centres the heading and words as one block;
+                            // "Top" pins the heading at the words' top margin and
                             // starts the scroll directly beneath it, so it holds
                             // still while the song moves. Album view's companion
                             // words already start at the top of their column.

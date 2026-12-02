@@ -174,10 +174,10 @@ Item {
         property bool upNextCover: true
         property int upNextCoverSize: 150
 
-        // Which details make up album view's caption: one multi-select set, so
+        // Which details make up album view's heading: one multi-select set, so
         // the artist, album, year and running time are offered in a single row
         // and each can be lit or dark on its own. The order here is the order
-        // the segments are drawn in, and the caption still leads with the artist
+        // the segments are drawn in, and the heading still leads with the artist
         // whenever it is shown.
         property var albumInfoParts: ["artist", "title", "year", "duration"]
         // Where those details sit. "titles" keeps them directly above the
@@ -186,9 +186,9 @@ Item {
         // they hold still while the album changes and line up with the artwork's
         // frame; a short album then centres below them instead of moving them.
         property string albumInfoPosition: "titles"
-        // Absolute pixel size of the album details, with a 6px floor, independent
+        // Absolute pixel size of the album heading, with a 6px floor, independent
         // of Up next text, which belongs to the Up next label and MPD status
-        // line. The caption always follows the titles' alignment, and its label
+        // line. The heading always follows the titles' alignment, and its label
         // weight is fixed: size is the only appearance knob left.
         property int albumInfoSize: 12
 
@@ -368,15 +368,15 @@ Item {
         // album and track's own length can join on their own. The header sits
         // outside the scroll, so the details stay put while the words move.
         property var karaokeInfoParts: ["artist", "title"]
-        // Where those details sit. "lyrics" keeps the header directly above the
+        // Where those details sit. "lyrics" keeps the heading directly above the
         // first line as one centred block, so it moves with the length of the
         // song. "top" pins it to the top of the words' frame at the vertical
         // margin, where it holds still while the words scroll beneath it; a
-        // short set then starts at the top instead of carrying the header down.
+        // short set then starts at the top instead of carrying the heading down.
         property string karaokeInfoPosition: "lyrics"
-        // Pixel size of the details above the karaoke words, and above the lyrics
-        // sharing album view. It starts where album view's caption starts, but a
-        // slider lets the two headers be sized apart when one surface needs it.
+        // Pixel size of the heading above the karaoke words, and above the lyrics
+        // sharing album view. It starts where album view's heading starts, but a
+        // slider lets the two headings be sized apart when one surface needs it.
         property int karaokeInfoSize: 12
         // Where karaoke puts the cover: "side" sets it to the right of the
         // lyrics and shifts the text left, "background" lays a sized wash over
@@ -938,7 +938,7 @@ Item {
     readonly property int coverBorderWidth: store.coverBorderWidth
     readonly property bool upNextCover: store.upNextCover
     readonly property int upNextCoverSize: store.upNextCoverSize
-    // The caption's pieces are one stored set; these booleans are the views the
+    // The heading's pieces are one stored set; these booleans are the views the
     // drawing code reads, so adding or removing a piece only touches the set.
     readonly property var albumInfoParts: store.albumInfoParts
     readonly property bool albumInfoTitle: store.albumInfoParts.indexOf("title") !== -1
@@ -1530,16 +1530,16 @@ Item {
 
         // ---- Album view ----
         //
-        // The now-playing surface's own choices: which details say what and how
-        // they read, where the titles and the lyrics sharing them sit, whether
+        // The now-playing surface's own choices: which heading says what and how
+        // it reads, where the titles and the lyrics sharing them sit, whether
         // those lyrics share it, and the preview of the album that follows.
         // They are not browser panes or a second lyric view, so they get a tab of
         // their own rather than sitting among the list and cover settings.
         {
             key: "albumInfoParts",
             section: "album",
-            label: "Details",
-            hint: "Choose what the caption above the tracks says: the artist, the album name, its release year and its total running time. Every lit word is shown; click one to turn it on or off",
+            label: "Heading details",
+            hint: "Choose what the heading above the tracks says: the artist, the album name, its release year and its total running time. Every lit word is shown; click one to turn it on or off",
             options: ["artist", "title", "year", "duration"],
             multiple: true,
             format: function (v) {
@@ -1551,22 +1551,24 @@ Item {
         {
             key: "albumInfoPosition",
             section: "album",
-            label: "Info position",
-            hint: "Keep the details above the centred titles, or pin them to the top of the column so they hold still while the album changes; at full cover size they sit level with its top edge",
+            label: "Heading position",
+            hint: "Keep the heading above the centred titles, or pin it to the top of the column so it holds still while the album changes; at full cover size it sits level with the cover's top edge",
             options: ["titles", "top"],
             dependsOn: function () { return root.albumInfoVisible },
+            after: "albumInfoParts",
             format: function (v) { return v === "top" ? "Top" : "Above titles" }
         },
         {
             key: "albumInfoSize",
             section: "album",
-            label: "Detail size",
-            hint: "Album view's caption in pixels, from 6px up; independent of the Up next label and MPD status line",
+            label: "Heading size",
+            hint: "Album view's heading in pixels, from 6px up; independent of the Up next label and MPD status line",
             // An absolute ramp, so 12px is the resting size and nothing can fall
-            // below the 6px floor. The caption is drawn as a label now, so
+            // below the 6px floor. The heading is drawn as a label now, so
             // growing the type no longer changes how heavily it is drawn.
             options: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28],
             dependsOn: function () { return root.albumInfoVisible },
+            after: "albumInfoParts",
             format: function (v) { return v + " px" }
         },
         {
@@ -1596,7 +1598,7 @@ Item {
             key: "albumLyrics",
             section: "album",
             label: "Lyrics beside tracks",
-            hint: "Share album view with the playing track's lyrics; the cover keeps its own pane. The words' size, alignment, track info and highlight come from Karaoke view, their spacing, dimming and resume from Lyrics",
+            hint: "Share album view with the playing track's lyrics; the cover keeps its own pane. The words' size, alignment, heading and highlight come from Karaoke view, their spacing, dimming and resume from Lyrics",
             options: [true, false],
         },
         {
@@ -1646,17 +1648,17 @@ Item {
         // The words' own surface: text sized to be read from a distance, its own
         // highlight and alignment, a symmetric frame with one vertical margin,
         // and a cover that can share the view, sit behind it or stay away. The
-        // same size, alignment, header and highlight dress the words that share
+        // same size, alignment, heading and highlight dress the words that share
         // album view, and the shared behaviour -- spacing, dimming, resume and
         // click-to-seek -- lives here too, so every lyric choice is on one tab.
-        // The lines written above the words come first, each with its own
-        // switch, so they read as one group rather than as details of the text
-        // settings below.
+        // The heading comes first, so its details, position and size read as
+        // one group: the details lead the tab and the other two indent beneath
+        // them, greyed until a detail is lit. The words' own choices follow.
         {
             key: "karaokeInfoParts",
             section: "karaoke",
-            label: "Header details",
-            hint: "Choose what the header above the karaoke words says: the artist, the track title, its album and its length. Every lit word is shown; click one to turn it on or off",
+            label: "Heading details",
+            hint: "Choose what the heading above the karaoke words says: the artist, the track title, its album and its length. Every lit word is shown; click one to turn it on or off",
             options: ["artist", "title", "album", "duration"],
             multiple: true,
             format: function (v) {
@@ -1668,21 +1670,23 @@ Item {
         {
             key: "karaokeInfoPosition",
             section: "karaoke",
-            label: "Info position",
-            hint: "Keep the header directly above the karaoke words as one centred block, or pin it to the top of the pane so it holds still while the words scroll beneath it",
+            label: "Heading position",
+            hint: "Keep the heading directly above the karaoke words as one centred block, or pin it to the top of the pane so it holds still while the words scroll beneath it",
             options: ["lyrics", "top"],
             dependsOn: function () { return root.karaokeInfoVisible },
+            after: "karaokeInfoParts",
             format: function (v) { return v === "top" ? "Top" : "Above lyrics" }
         },
         {
             key: "karaokeInfoSize",
             section: "karaoke",
-            label: "Info text size",
-            hint: "Pixel size of the track details above the karaoke words and above the lyrics sharing album view, from 6px up; starts at 12px and is separate from the word size",
-            // The same even ramp as album view's caption, so the two headers
+            label: "Heading size",
+            hint: "Pixel size of the heading above the karaoke words and above the lyrics sharing album view, from 6px up; starts at 12px and is separate from the word size",
+            // The same even ramp as album view's heading, so the two headings
             // can be matched exactly or sized apart without losing their floor.
             options: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28],
             dependsOn: function () { return root.karaokeInfoVisible },
+            after: "karaokeInfoParts",
             format: function (v) { return v + " px" }
         },
         {
@@ -1699,7 +1703,7 @@ Item {
         {
             key: "karaokeFont",
             section: "karaoke",
-            label: "Text size",
+            label: "Lyrics size",
             hint: "Word size as an offset from the theme, shared by karaoke and album view's companion words; negative values shrink them, and 0 keeps the theme",
             options: [-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8],
             format: root.deltaText
@@ -1715,7 +1719,7 @@ Item {
             key: "karaokeLyricsMargin",
             section: "karaoke",
             label: "Vertical margin",
-            hint: "Air above the header and below the last line together, in logical pixels scaled with the interface; zero runs the words flush top and bottom, the way album view's titles reach the strip",
+            hint: "Air above the heading and below the last line together, in logical pixels scaled with the interface; zero runs the words flush top and bottom, the way album view's titles reach the strip",
             options: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80],
             format: function (v) { return v + " px" }
         },

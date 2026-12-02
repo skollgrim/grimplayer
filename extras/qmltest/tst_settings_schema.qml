@@ -533,14 +533,15 @@ TestCase {
         compare(config.trackAlign, "center")
     }
 
-    // Album view's details are one multi-select set now: one row, one segment per
-    // piece, any number of them lit. The caption still offers only what the
-    // record has, and size and position keep waiting on at least one piece. The
-    // retired per-piece switches and the old style row are gone.
+    // Album view's heading details are one multi-select set now: one row, one
+    // segment per piece, any number of them lit. The heading still offers only
+    // what the record has, and size and position keep waiting on at least one
+    // piece, tucked beneath the details they dress. The retired per-piece
+    // switches and the old style row are gone.
     function test_album_details_are_one_multi_select_row() {
         var details = entryFor("albumInfoParts")
         verify(details !== null, "the details row is missing")
-        compare(details.label, "Details")
+        compare(details.label, "Heading details")
         compare(details.section, "album")
         compare(details.options, ["artist", "title", "year", "duration"])
         compare(config.isMulti(details), true)
@@ -595,19 +596,21 @@ TestCase {
         verify(entryFor("albumInfoAlign") === null,
             "alignment should be gone: the caption follows the titles")
 
-        // The caption can be pinned above the titles instead of riding with them.
+        // The heading can be pinned above the titles instead of riding with them.
         // The row is a named choice, so applyStored must accept its values and
         // drop anything else rather than storing a mode the panel cannot draw.
         var position = entryFor("albumInfoPosition")
         verify(position !== null, "albumInfoPosition is missing")
         compare(position.section, "album")
-        compare(position.label, "Info position")
+        compare(position.label, "Heading position")
         compare(position.options, ["titles", "top"])
+        compare(position.after, "albumInfoParts",
+            "position is a child of the details it places")
         verify(position.dependsOn !== undefined, "the row only matters while details show")
         compare(position.format("titles"), "Above titles")
         compare(position.format("top"), "Top")
-        verify(config.visibleEntries.indexOf(details)
-            < config.visibleEntries.indexOf(position),
+        var headingRows = config.sectionLists.album
+        verify(headingRows.indexOf(details) < headingRows.indexOf(position),
             "the details should be offered before their position")
         compare(config.codeDefaults.albumInfoPosition, "titles")
         config.applyStored({ albumInfoPosition: "top" })
@@ -616,15 +619,20 @@ TestCase {
         config.applyStored({ albumInfoPosition: "bottom" })
         compare(config.albumInfoPosition, "titles")
         var size = entryFor("albumInfoSize")
-        verify(size !== null, "the detail size row should exist")
+        verify(size !== null, "the heading size row should exist")
+        compare(size.label, "Heading size")
+        compare(size.after, "albumInfoParts",
+            "size is a child of the details it sizes")
         compare(size.options[0], 6)
         verify(size.options.indexOf(12) >= 0, "12px should be offered")
         verify(size.options.indexOf(7) < 0, "the ramp stays on even pixels")
         verify(config.isActive(size), "size is live while details are shown")
-        verify(size.hint.indexOf("caption") >= 0,
-            "the size row should name album view's caption")
+        verify(headingRows.indexOf(position) < headingRows.indexOf(size),
+            "position should sit before size")
+        verify(size.hint.indexOf("heading") >= 0,
+            "the size row should name album view's heading")
         verify(size.hint.indexOf("karaoke") < 0,
-            "karaoke's header has its own size row")
+            "karaoke's heading has its own size row")
 
         config.reset()
         config.assign(details, [])
@@ -932,15 +940,15 @@ TestCase {
         compare(config.karaokeFollow, "highlight")
     }
 
-    // The header's pieces are one multi-select set now, so the artist and title
+    // The heading's pieces are one multi-select set now, so the artist and title
     // start lit and the album and length can join without adding three more
     // rows. The old karaoke cycle and the retired reading switches and cycle are
     // migration-only inputs when the new set is absent; an explicit switch, from
     // either surface, wins over a stale combined value however the two arrive.
     function test_track_header_is_one_multi_select_row() {
         var header = entryFor("karaokeInfoParts")
-        verify(header !== null, "the karaoke header row is missing")
-        compare(header.label, "Header details")
+        verify(header !== null, "the karaoke heading row is missing")
+        compare(header.label, "Heading details")
         compare(header.options, ["artist", "title", "album", "duration"])
         compare(config.isMulti(header), true)
         compare(config.isChoice(header), false,
@@ -959,11 +967,11 @@ TestCase {
         for (var r = 0; r < retired.length; r++)
             verify(entryFor(retired[r]) === null,
                 retired[r] + " should be folded into the set")
-        // The header row leads the tab; the text settings below it are not its
+        // The heading row leads the tab; the word settings below it are not its
         // children, so none of them should read as an indented subcategory.
         verify(config.visibleEntries.indexOf(header)
             < config.visibleEntries.indexOf(entryFor("karaokeFollow")),
-            "the header should lead its tab")
+            "the heading should lead its tab")
         var plain = ["karaokeFollow", "karaokeFont", "karaokeAlign"]
         for (var p = 0; p < plain.length; p++)
             verify(entryFor(plain[p]).after === undefined, plain[p] + " must not indent")
@@ -1054,24 +1062,26 @@ TestCase {
         compare(config.karaokeInfoAlbum, true, "the stale cycle still fills unset switches")
     }
 
-    // Karaoke's header can ride with the words or hold still at the top, the
-    // same two places album view's caption offers. The row waits on at least one
+    // Karaoke's heading can ride with the words or hold still at the top, the
+    // same two places album view's heading offers. The row waits on at least one
     // visible detail, and an unknown value falls back to the block.
     function test_karaoke_header_can_pin_to_the_top() {
         var header = entryFor("karaokeInfoParts")
         var position = entryFor("karaokeInfoPosition")
         verify(position !== null, "karaokeInfoPosition is missing")
         compare(position.section, "karaoke")
-        compare(position.label, "Info position")
+        compare(position.label, "Heading position")
         compare(position.options, ["lyrics", "top"])
+        compare(position.after, "karaokeInfoParts",
+            "position is a child of the details it places")
         verify(position.dependsOn !== undefined, "the row only matters while details show")
         compare(position.format("lyrics"), "Above lyrics")
         compare(position.format("top"), "Top")
-        verify(config.visibleEntries.indexOf(header)
-            < config.visibleEntries.indexOf(position),
+        var headingRows = config.sectionLists.karaoke
+        verify(headingRows.indexOf(header) < headingRows.indexOf(position),
             "the details should be offered before their position")
-        verify(config.visibleEntries.indexOf(position)
-            < config.visibleEntries.indexOf(entryFor("karaokeInfoSize")),
+        verify(headingRows.indexOf(position)
+            < headingRows.indexOf(entryFor("karaokeInfoSize")),
             "position should sit before size")
 
         compare(config.codeDefaults.karaokeInfoPosition, "lyrics")
@@ -1092,14 +1102,16 @@ TestCase {
         verify(!config.isActive(position), "position waits for a visible detail")
     }
 
-    // Karaoke's header used to take album view's detail size. It now has its own
+    // Karaoke's heading used to take album view's detail size. It now has its own
     // numeric row, greyed with the switches it sizes, and an old file inherits the
-    // size its header already had until the new slider is moved.
+    // size its heading already had until the new slider is moved.
     function test_karaoke_header_has_its_own_size() {
         var e = entryFor("karaokeInfoSize")
-        verify(e !== null, "the header size slider is missing")
-        compare(e.label, "Info text size")
+        verify(e !== null, "the heading size slider is missing")
+        compare(e.label, "Heading size")
         compare(e.section, "karaoke")
+        compare(e.after, "karaokeInfoParts",
+            "size is a child of the details it sizes")
         compare(e.options[0], 6)
         verify(e.options.indexOf(12) >= 0, "12px should be offered")
         verify(e.options.indexOf(7) < 0, "the ramp stays on even pixels")
@@ -1166,7 +1178,7 @@ TestCase {
     function test_word_size_can_shrink_below_the_theme() {
         var e = entryFor("karaokeFont")
         compare(e.section, "karaoke")
-        compare(e.label, "Text size")
+        compare(e.label, "Lyrics size")
         compare(e.options[0], -8)
         compare(e.options[e.options.length - 1], 8)
         verify(e.options.indexOf(-1) >= 0 && e.options.indexOf(0) >= 0,
