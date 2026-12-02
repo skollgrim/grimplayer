@@ -401,7 +401,9 @@ flush top and bottom, letting them reach the playing strip the way album view's
 titles do. The track
 header sits directly above the words as one centred block by default, the way
 album details sit above the titles; **Info position** can pin it to the top of
-the pane instead, where it holds still while the words scroll beneath it. The
+the pane instead, where it holds still while the words scroll beneath it. Under
+a pinned header, a short set centres in the room that remains, the way a short
+album centres below its pinned caption. The
 lit pieces
 of **Header details** share one byline — **Artist** and **Title** read
 `artist – title` — so the performance is named at a glance, while **Album** and

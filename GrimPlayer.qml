@@ -2279,7 +2279,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
 
-                            readonly property int headerGap: Math.round(6 * prefs.uiScale)
+                            readonly property int headerGap: Math.round(10 * prefs.uiScale)
                             readonly property int blockHeight: lyricsHeader.height
                                 + headerGap + lyricsColumn.implicitHeight
                             // Info position mirrors album view's caption. "Above
@@ -2293,6 +2293,18 @@ Item {
                             readonly property int blockTop: root.karaokeView
                                 && !headerPinned
                                 ? LayoutMath.centeredOffset(lyricsStage.height, blockHeight)
+                                : 0
+                            readonly property int wordsTop: blockTop
+                                + lyricsHeader.height + headerGap
+                            // A pinned header is a fixed heading, so a short set
+                            // centres in the room below it rather than hanging
+                            // from the first pixel, exactly as album view's tracks
+                            // do under their pinned caption. A set too long for
+                            // that room gets no offset and scrolls normally.
+                            readonly property int lyricsOffset: headerPinned
+                                ? LayoutMath.centeredOffset(
+                                    lyricsStage.height - wordsTop,
+                                    lyricsColumn.implicitHeight)
                                 : 0
 
                             Column {
@@ -2344,12 +2356,18 @@ Item {
                                 id: lyricsFlick
                                 anchors.left: parent.left
                                 anchors.right: parent.right
-                                y: lyricsStage.blockTop + lyricsHeader.height + lyricsStage.headerGap
+                                y: lyricsStage.wordsTop
                                 height: Math.max(0, parent.height - y)
                                 clip: true
                                 boundsBehavior: Flickable.StopAtBounds
                                 contentWidth: lyricsColumn.width
-                                contentHeight: lyricsColumn.implicitHeight
+                                // The offset is part of the scrollable extent so
+                                // a centred short set is not clipped at the end;
+                                // when it fits, the extent stays the viewport and
+                                // nothing can scroll.
+                                contentHeight: Math.max(
+                                    lyricsColumn.implicitHeight + lyricsStage.lyricsOffset,
+                                    height)
 
                                 // A drag or flick means the reader is looking
                                 // somewhere else; stop following until they settle.
@@ -2380,11 +2398,13 @@ Item {
                                     // it and stays centred in the flickable.
                                     width: root.lyricsColumnWidth
                                     x: (lyricsFlick.width - width) / 2
-                                    // The surrounding block is centred as a whole,
-                                    // so the words start directly below the header;
-                                    // when the set is too long this top is zero and
-                                    // the Flickable scrolls from the first line.
-                                    y: 0
+                                    // Above lyrics, the surrounding block is
+                                    // centred as a whole and the words start at
+                                    // the top of the scroll. Under a pinned
+                                    // header, a short set takes the same centring
+                                    // in the room that remains; a long set keeps
+                                    // zero and scrolls from the first line.
+                                    y: lyricsStage.lyricsOffset
                                     spacing: Math.round(prefs.lyricsSpacing
                                         * (root.karaokeView ? 1.6 : 1) * prefs.uiScale)
 
