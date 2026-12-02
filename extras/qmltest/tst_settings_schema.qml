@@ -188,6 +188,7 @@ TestCase {
             lyricsResume: "karaoke",
             lyricsClickSeek: "karaoke",
             karaokeInfoParts: "karaoke",
+            karaokeInfoPosition: "karaoke",
             karaokeInfoSize: "karaoke", karaokeBackgroundScale: "karaoke"
         }
         for (var key in homes) {
@@ -1051,6 +1052,44 @@ TestCase {
         config.applyStored({ lyricsInfoTitle: false, karaokeInfo: "all" })
         compare(config.karaokeInfoTitle, false, "an old switch beats a stale cycle")
         compare(config.karaokeInfoAlbum, true, "the stale cycle still fills unset switches")
+    }
+
+    // Karaoke's header can ride with the words or hold still at the top, the
+    // same two places album view's caption offers. The row waits on at least one
+    // visible detail, and an unknown value falls back to the block.
+    function test_karaoke_header_can_pin_to_the_top() {
+        var header = entryFor("karaokeInfoParts")
+        var position = entryFor("karaokeInfoPosition")
+        verify(position !== null, "karaokeInfoPosition is missing")
+        compare(position.section, "karaoke")
+        compare(position.label, "Info position")
+        compare(position.options, ["lyrics", "top"])
+        verify(position.dependsOn !== undefined, "the row only matters while details show")
+        compare(position.format("lyrics"), "Above lyrics")
+        compare(position.format("top"), "Top")
+        verify(config.visibleEntries.indexOf(header)
+            < config.visibleEntries.indexOf(position),
+            "the details should be offered before their position")
+        verify(config.visibleEntries.indexOf(position)
+            < config.visibleEntries.indexOf(entryFor("karaokeInfoSize")),
+            "position should sit before size")
+
+        compare(config.codeDefaults.karaokeInfoPosition, "lyrics")
+        compare(config.karaokeInfoPosition, "lyrics")
+        verify(config.isActive(position), "position is live while a detail shows")
+        config.applyStored({ karaokeInfoPosition: "top" })
+        compare(config.karaokeInfoPosition, "top")
+        config.applyStored({ karaokeInfoPosition: "bottom" })
+        compare(config.karaokeInfoPosition, "top",
+            "an unknown placement leaves the held one alone")
+
+        config.reset()
+        config.applyStored({ karaokeInfoPosition: "top" })
+        compare(config.karaokeInfoPosition, "top")
+        verify(config.isActive(position))
+        config.reset()
+        config.applyStored({ karaokeInfoParts: [] })
+        verify(!config.isActive(position), "position waits for a visible detail")
     }
 
     // Karaoke's header used to take album view's detail size. It now has its own

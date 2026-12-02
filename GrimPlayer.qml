@@ -2266,10 +2266,11 @@ Item {
 
                         // The header and the words are one block, the way album
                         // details and titles are. In karaoke the pair is centred
-                        // in the pane, so the details sit directly above the first
-                        // line instead of being pinned high; a set too long to fit
-                        // puts the header at the top and scrolls the words beneath
-                        // it. Beside album view's titles the block starts at the
+                        // in the pane by default, so the details sit directly above
+                        // the first line; Info position can pin the header at the
+                        // top instead, leaving the words to scroll beneath it. A
+                        // set too long to fit puts the header at the top either
+                        // way. Beside album view's titles the block starts at the
                         // top of its column. Both are drawn as labels, with the
                         // same inked heading and muted credit line; their sizes
                         // are set apart.
@@ -2281,7 +2282,16 @@ Item {
                             readonly property int headerGap: Math.round(6 * prefs.uiScale)
                             readonly property int blockHeight: lyricsHeader.height
                                 + headerGap + lyricsColumn.implicitHeight
+                            // Info position mirrors album view's caption. "Above
+                            // lyrics" centres the header and words as one block;
+                            // "Top" pins the header at the words' top margin and
+                            // starts the scroll directly beneath it, so it holds
+                            // still while the song moves. Album view's companion
+                            // words already start at the top of their column.
+                            readonly property bool headerPinned: root.karaokeView
+                                && prefs.karaokeInfoPosition === "top"
                             readonly property int blockTop: root.karaokeView
+                                && !headerPinned
                                 ? LayoutMath.centeredOffset(lyricsStage.height, blockHeight)
                                 : 0
 

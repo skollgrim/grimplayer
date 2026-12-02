@@ -360,8 +360,9 @@ current one dim, how long a manual scroll holds before following resumes,
 click-to-seek, alongside **Highlight** — marking the
 current line, with scrolling as a secondary value of that setting — text size as
 an offset from the theme, alignment, one **Header details** row whose **Artist**,
-**Title**, **Album** and **Length** pieces are lit or dark on their own, the
-words' vertical margin, and karaoke's cover placement — beside the lyrics, behind them
+**Title**, **Album** and **Length** pieces are lit or dark on their own, where
+that header sits, the words' vertical margin, and karaoke's cover placement —
+beside the lyrics, behind them
 as a low-opacity background, or nowhere — with the background's own size and
 opacity. Those word settings also dress the lyrics beside album view's titles;
 the album's titles keep their own alignment and type. The size offset runs from
@@ -398,8 +399,10 @@ below the last line together, in logical pixels scaled with the interface; one
 value moves both ends, so the frame stays symmetric, and zero runs the words
 flush top and bottom, letting them reach the playing strip the way album view's
 titles do. The track
-header sits directly above the words as one centred block, the way album details
-sit above the titles, rather than being pinned high in the pane. The lit pieces
+header sits directly above the words as one centred block by default, the way
+album details sit above the titles; **Info position** can pin it to the top of
+the pane instead, where it holds still while the words scroll beneath it. The
+lit pieces
 of **Header details** share one byline — **Artist** and **Title** read
 `artist – title` — so the performance is named at a glance, while **Album** and
 **Length** form one credit line under it — `album · length` — so any piece can

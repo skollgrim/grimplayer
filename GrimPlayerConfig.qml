@@ -368,6 +368,12 @@ Item {
         // album and track's own length can join on their own. The header sits
         // outside the scroll, so the details stay put while the words move.
         property var karaokeInfoParts: ["artist", "title"]
+        // Where those details sit. "lyrics" keeps the header directly above the
+        // first line as one centred block, so it moves with the length of the
+        // song. "top" pins it to the top of the words' frame at the vertical
+        // margin, where it holds still while the words scroll beneath it; a
+        // short set then starts at the top instead of carrying the header down.
+        property string karaokeInfoPosition: "lyrics"
         // Pixel size of the details above the karaoke words, and above the lyrics
         // sharing album view. It starts where album view's caption starts, but a
         // slider lets the two headers be sized apart when one surface needs it.
@@ -510,7 +516,8 @@ Item {
                     "karaokeAlign", "karaokeFollow",
                     "karaokeLyricsMargin",
                     "lyricsDim", "lyricsResume", "lyricsSpacing",
-                    "karaokeFont", "karaokeInfoParts", "karaokeInfoSize", "karaokeCover",
+                    "karaokeFont", "karaokeInfoParts", "karaokeInfoPosition",
+                    "karaokeInfoSize", "karaokeCover",
                     "karaokeCoverOpacity", "karaokeBackgroundScale",
                     "lyricsClickSeek", "lyricsDownloads"]
         for (var i = 0; i < keys.length; i++) {
@@ -996,6 +1003,7 @@ Item {
     readonly property bool karaokeInfoArtist: store.karaokeInfoParts.indexOf("artist") !== -1
     readonly property bool karaokeInfoAlbum: store.karaokeInfoParts.indexOf("album") !== -1
     readonly property bool karaokeInfoDuration: store.karaokeInfoParts.indexOf("duration") !== -1
+    readonly property string karaokeInfoPosition: store.karaokeInfoPosition
     readonly property int karaokeInfoSize: store.karaokeInfoSize
     readonly property bool karaokeInfoVisible: store.karaokeInfoParts.length > 0
     readonly property string karaokeCover: store.karaokeCover
@@ -1656,6 +1664,15 @@ Item {
                     : v === "title" ? "Title"
                     : v === "album" ? "Album" : "Length"
             }
+        },
+        {
+            key: "karaokeInfoPosition",
+            section: "karaoke",
+            label: "Info position",
+            hint: "Keep the header directly above the karaoke words as one centred block, or pin it to the top of the pane so it holds still while the words scroll beneath it",
+            options: ["lyrics", "top"],
+            dependsOn: function () { return root.karaokeInfoVisible },
+            format: function (v) { return v === "top" ? "Top" : "Above lyrics" }
         },
         {
             key: "karaokeInfoSize",
