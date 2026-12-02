@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 // The settings card, modal over the browser.
 //
-// The settings are cut into tabs by topic: General, Now playing, Artwork, Lyrics,
+// The settings are cut into tabs by topic: General, Now playing, Artwork,
 // Library view, Album view and Karaoke view. A tab is one subject
 // rather than one kind of control, so a slider and a switch sit together where
 // their subject says they should, and a setting is always in the same place every
@@ -12,10 +12,19 @@ pragma ComponentBehavior: Bound
 // the block of rows reads as one setting's details. Keeping the row in place
 // means a hunt for it always finds it; the caret never rests on a greyed row.
 //
+// A row holding one of a short set of named choices draws every option at once,
+// with the held one filled, so choosing is picking rather than pressing Enter
+// until the wanted word appears. A row holding several at once draws the same
+// segments as lights: each can be turned on or off without disturbing the rest,
+// so "which details show" is one row instead of four. Numeric rows keep the
+// slider: its track already shows the scale, and a ladder of seventeen labels
+// would read as noise.
+//
 // Within a cell the label sits on the left and a fixed-width control block on the
 // right, so every value in a tab lines up on the same vertical edge. That fixed
 // width is what makes it look deliberate rather than ragged: without it the
-// numeric rows push their values further right than the switches do.
+// numeric rows push their values further right than the switches do. Choice rows
+// are the exception: their width is the width of their own options.
 //
 // The visible tab scrolls, and the caret's own cell is brought into view as it
 // moves, so a keyboard walk never lands on a row off the bottom edge.
@@ -38,6 +47,11 @@ Item {
     property var config: null
     property int index: 0
     property bool editMode: false
+    // Which segment of a multi-select row has the keyboard's attention while it
+    // is open for editing. It resets when the caret moves to another row, so a
+    // different set starts at its first option; reopening the same row keeps the
+    // light you were last on.
+    property int partIndex: 0
     property real uiScale: 1.0
 
     // The tab always follows the caret: a setting lives in exactly one section,
@@ -142,8 +156,36 @@ Item {
         root.tabRow = next
     }
 
-    onIndexChanged: root.rememberRow()
+    onIndexChanged: {
+        root.partIndex = 0
+        root.rememberRow()
+    }
     Component.onCompleted: root.rememberRow()
+
+    // Move the keyboard's attention across a multi-select row. Clamped rather
+    // than wrapped: the last option is visibly the last, so running past it
+    // should stop there instead of jumping back to the first light.
+    function movePart(delta) {
+        if (!root.config) return
+        var e = root.current
+        if (!e || !root.config.isMulti(e)) return
+        var n = (e.options || []).length
+        if (n === 0) return
+        root.partIndex = Math.max(0, Math.min(n - 1,
+            root.partIndex + delta))
+    }
+
+    // Turn the focused segment on or off. The caret stays on the row and edit
+    // mode stays open, since a multi-select row usually wants more than one
+    // change; Esc leaves it.
+    function togglePart() {
+        if (!root.config) return
+        var e = root.current
+        if (!e || !root.config.isMulti(e)) return
+        var opts = e.options || []
+        if (root.partIndex < 0 || root.partIndex >= opts.length) return
+        root.config.togglePart(e, opts[root.partIndex])
+    }
 
     // One setting cell. The same component draws every tab; the model
     // states the entry and its index, and the cell reads the entry for the label
@@ -160,6 +202,11 @@ Item {
             readonly property bool numeric: root.config ? root.config.isSlider(entryData) : false
             readonly property bool textRow: root.config ? root.config.isText(entryData) : false
             readonly property bool actionRow: root.config ? root.config.isAction(entryData) : false
+            readonly property bool choiceRow: root.config ? root.config.isChoice(entryData) : false
+            readonly property bool multiRow: root.config ? root.config.isMulti(entryData) : false
+            // Both kinds draw their options as segments. A choice is one of the
+            // set; a multi-select row is however many are lit.
+            readonly property bool segmented: choiceRow || multiRow
             // Only the row whose draft is open gets a native editor. The value
             // text keeps its place in the layout, but turns transparent while
             // this is true so the input's own caret is the one being read.
@@ -182,6 +229,13 @@ Item {
             // parent flips, only fades.
             readonly property bool dependent: !!entryData.after
             readonly property int indent: Math.round(16 * root.uiScale)
+            // Qt hands hover to the topmost target only, so the controls inside
+            // the row stop it reaching the row's own mouse area. Counting the
+            // hovers started by the track and its segments keeps the row lit
+            // while the pointer is on the value, instead of going dark exactly
+            // where the pointer is working.
+            property int controlHovers: 0
+            readonly property bool hovered: rowMouse.containsMouse || controlHovers > 0
 
             Layout.fillWidth: true
             Layout.preferredHeight: Math.round(32 * root.uiScale)
@@ -206,8 +260,8 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: row.radius
-                color: Util.alpha(root.colForeground, 0.04)
-                opacity: (row.active && !row.selected && rowMouse.containsMouse) ? 1 : 0
+                color: Util.alpha(root.colForeground, 0.07)
+                opacity: (row.active && !row.selected && row.hovered) ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.duration(90) } }
             }
 
@@ -252,10 +306,10 @@ Item {
                         return
                     }
                     // Clicking the row you are already on does what Enter does: a
-                    // plain switch flips, a slider or a text row opens for
-                    // editing (and clicking it again accepts the edit), and an
-                    // action row fires its action.
-                    if (row.numeric || row.textRow) {
+                    // plain switch flips, a slider, text row or multi-select row
+                    // opens for editing (and clicking it again accepts the
+                    // edit), and an action row fires its action.
+                    if (row.numeric || row.textRow || row.multiRow) {
                         root.editModeRequested(!root.editMode)
                     } else if (row.actionRow && root.config) {
                         root.config.triggerAction(row.entryData)
@@ -275,9 +329,11 @@ Item {
 
                 // The label is deliberately not bolded when the row is selected.
                 // Bolding changes its advance, which moves the elide point and
-                // makes the longest label jitter under the caret. The accent ink,
-                // the filled row and the bar down its edge already carry the
-                // selection.
+                // makes the longest label jitter under the caret. The filled row
+                // and the bar down its edge carry the selection; the label keeps
+                // the card's own ink rather than the accent so it stays crisp on
+                // the accent-tinted fill, and brightens to full strength under
+                // the pointer.
                 //
                 // A greyed dependent carries no note of its own: the indented row
                 // above is the only explanation. When active but not selected, a
@@ -287,9 +343,10 @@ Item {
                     Layout.fillWidth: true
                     text: row.entryData.label
                     textFormat: Text.PlainText
-                    color: row.selected ? root.colAccent : root.colForeground
+                    color: root.colForeground
                     font.pixelSize: Math.round(root.themeFont.body * root.uiScale)
-                    opacity: row.selected ? 1.0 : (row.dependent ? 0.58 : 0.72)
+                    opacity: (row.selected || row.hovered) ? 1.0
+                        : (row.dependent ? 0.58 : 0.72)
                     elide: Text.ElideRight
                 }
 
@@ -298,9 +355,12 @@ Item {
                 // empty gap would read as a broken row; values still line up
                 // within a tab, which is what the layout asks for.
                 RowLayout {
+                    // A segmented row's control is as wide as its own options;
+                    // the rest keep the fixed value block that lines the tab up.
                     Layout.preferredWidth: row.numeric ? root.controlWidth
                         : (row.textRow ? root.textWidth
-                            : (row.actionRow ? Math.round(90 * root.uiScale) : root.valueWidth))
+                            : (row.actionRow ? Math.round(90 * root.uiScale)
+                                : (row.segmented ? -1 : root.valueWidth)))
                     Layout.alignment: Qt.AlignRight
                     spacing: 8
 
@@ -376,6 +436,10 @@ Item {
                         objectName: "valueText"
                         text: root.config ? root.config.displayText(row.entryData) : ""
                         textFormat: Text.PlainText
+                        // A segmented row spells its options out below instead,
+                        // so this single-word copy would only repeat the choice
+                        // already filled on the track.
+                        visible: !row.segmented
                         // The accent marks a live value; a greyed row's value is
                         // muted so it reads as held-but-inactive rather than
                         // current. While a native editor is over the cell, this
@@ -530,6 +594,146 @@ Item {
                                 event.accepted = true
                                 if (root.config) root.config.endTextEdit(false)
                                 root.editModeRequested(false)
+                            }
+                        }
+                    }
+
+                    // A named choice draws its whole vocabulary: every option
+                    // sits on one quiet track and the held one is filled, so the
+                    // options are readable without pressing Enter and guessing.
+                    // A multi-select row uses the same track of lights, with
+                    // every chosen option filled; the options are short by
+                    // design, so the row stays a row. Numbers keep the slider
+                    // above, whose track is the scale itself.
+                    Rectangle {
+                        id: choiceTrack
+                        objectName: "choiceTrack-" + String(row.entryData && row.entryData.key ? row.entryData.key : "")
+                        visible: row.segmented
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        implicitWidth: choiceSegments.implicitWidth
+                            + Math.round(4 * root.uiScale)
+                        implicitHeight: Math.round(22 * root.uiScale)
+                        radius: Math.round(5 * root.uiScale)
+                        color: Util.alpha(root.colForeground, row.active ? 0.07 : 0.05)
+
+                        // Padding around the segments is part of the control but
+                        // not an option. Sitting behind the segments, it parks
+                        // the caret when clicked rather than cycling the value
+                        // from a spot that looks inert. Its hover is counted on
+                        // the row so the row stays lit while the pointer crosses
+                        // the track between segments.
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onEntered: row.controlHovers++
+                            onExited: row.controlHovers = Math.max(0, row.controlHovers - 1)
+                            // A greyed row is drawn for discovery only; it must
+                            // not take the caret, which never rests on it.
+                            onClicked: if (row.active) root.caretAt(row.visIndex)
+                        }
+
+                        Row {
+                            id: choiceSegments
+                            anchors.centerIn: parent
+                            // A multi row can have several neighbours lit at
+                            // once, and with no gap they would merge into one
+                            // long bar. The seam of the track showing through
+                            // keeps each light readable as its own toggle. A
+                            // single-choice row keeps its one continuous track.
+                            spacing: row.multiRow ? Math.round(2 * root.uiScale) : 0
+
+                            Repeater {
+                                model: row.segmented ? row.opts : []
+
+                                delegate: Rectangle {
+                                    id: segment
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool on: row.multiRow
+                                        ? (root.config ? (root.config.valueFor(row.entryData) || []).indexOf(segment.modelData) !== -1 : false)
+                                        : row.optIndex === index
+                                    // The open multi row shows which light the
+                                    // keyboard is on, so Enter has an obvious
+                                    // target without a second column of text.
+                                    readonly property bool focused: row.multiRow
+                                        && row.selected && root.editMode
+                                        && root.partIndex === index
+                                    readonly property bool hovered: segmentMouse.containsMouse
+                                        && row.active
+                                    width: segmentText.implicitWidth
+                                        + Math.round(12 * root.uiScale)
+                                    height: choiceTrack.height
+                                        - Math.round(4 * root.uiScale)
+                                    radius: Math.round(4 * root.uiScale)
+                                    // A held option -- the one choice, or every
+                                    // lit piece of a multi row -- takes the fill,
+                                    // and grows a little brighter under the
+                                    // pointer. A hover over a dark option is a
+                                    // soft wash of the same accent, so the target
+                                    // is obvious without looking already chosen.
+                                    color: segment.on
+                                        ? Util.alpha(root.colAccent, segment.hovered ? 0.38 : 0.30)
+                                        : (segment.hovered
+                                            ? Util.alpha(root.colAccent, 0.12)
+                                            : "transparent")
+                                    border.width: focused
+                                        ? Math.max(1, Math.round(1 * root.uiScale)) : 0
+                                    border.color: root.colAccent
+
+                                    Text {
+                                        id: segmentText
+                                        anchors.centerIn: parent
+                                        text: root.config
+                                            ? root.config.optionText(row.entryData, segment.modelData)
+                                            : String(segment.modelData)
+                                        textFormat: Text.PlainText
+                                        // Held and hovered options both take full
+                                        // ink: the accent wash alone tells them
+                                        // apart, so neither loses its words to the
+                                        // fill behind them.
+                                        color: (segment.on || segment.hovered)
+                                            ? root.colForeground : root.colMuted
+                                        font.pixelSize: Math.round(
+                                            root.themeFont.bodySmall * root.uiScale)
+                                        // No weight change on the held option:
+                                        // the fill and the accent ink already say
+                                        // which one it is, and bolding would resize
+                                        // every segment as the choice moved.
+                                    }
+
+                                    MouseArea {
+                                        id: segmentMouse
+                                        objectName: "choiceSegment-"
+                                            + String(row.entryData && row.entryData.key ? row.entryData.key : "")
+                                            + "-" + segment.index
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        onEntered: row.controlHovers++
+                                        onExited: row.controlHovers = Math.max(0, row.controlHovers - 1)
+                                        cursorShape: row.active
+                                            ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        // Exposed so the QML test can drive the
+                                        // same path a click takes, the way the
+                                        // slider exposes pick().
+                                        function pick() {
+                                            if (!row.active || !root.config) return
+                                            // Move the caret through the same path
+                                            // as a row click, which commits an open
+                                            // text draft before the value changes.
+                                            root.caretAt(row.visIndex)
+                                            if (row.multiRow) {
+                                                root.partIndex = segment.index
+                                                root.editModeRequested(true)
+                                                root.config.togglePart(row.entryData,
+                                                    segment.modelData)
+                                                return
+                                            }
+                                            root.config.assign(row.entryData, segment.modelData)
+                                            root.config.saveSoon()
+                                        }
+                                        onClicked: pick()
+                                    }
+                                }
                             }
                         }
                     }
@@ -721,7 +925,7 @@ Item {
                     ? (root.config && root.config.textEditKey !== ""
                         ? "EDITING — arrows move caret  ·  Ctrl+A clear  ·  Ctrl+V paste  ·  ~ home  ·  Enter save  ·  Esc cancel"
                         : "EDITING — arrows adjust  ·  Enter/Esc back")
-                    : "Arrows/JKHL move  ·  Enter toggle/edit  ·  g/G ends  ·  Backspace reset row  ·  R reset all  ·  ? keys  ·  Esc/Q close"
+                    : "Arrows/JKHL move  ·  Enter change/edit  ·  g/G ends  ·  Backspace reset row  ·  R reset all  ·  ? keys  ·  Esc/Q close"
                 textFormat: Text.PlainText
                 color: root.editMode ? root.colAccent : root.colMuted
                 font.pixelSize: Math.round(root.themeFont.caption * root.uiScale)

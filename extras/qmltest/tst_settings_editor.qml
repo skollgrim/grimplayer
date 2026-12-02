@@ -37,6 +37,12 @@ TestCase {
         return null
     }
 
+    function flatIndexFor(key) {
+        for (var i = 0; i < config.visibleEntries.length; i++)
+            if (config.visibleEntries[i].key === key) return i
+        return -1
+    }
+
     function init() {
         config.reset()
         card.index = 0
@@ -123,6 +129,120 @@ TestCase {
         compare(calls[1][1], false)
 
         card.editMode = false
+    }
+
+    // A named choice is drawn in full: one segment per option. Picking one
+    // moves the caret through the panel's path and assigns the value, the way a
+    // click does. That is the point of showing them -- choosing stops being a
+    // cycle through words you cannot see.
+    function test_choice_row_shows_every_option() {
+        var idx = flatIndexFor("keyboardStyle")
+        verify(idx >= 0, "keyboardStyle should be in the visible list")
+        card.index = idx
+        wait(50)
+        compare(card.categoryIndex, config.tabOf(idx))
+
+        var e = entryFor("keyboardStyle")
+        for (var i = 0; i < e.options.length; i++) {
+            verify(findChild(card, "choiceSegment-keyboardStyle-" + i) !== null,
+                "option " + i + " has no segment")
+        }
+
+        var calls = []
+        card.indexRequested.connect(function (i) { calls.push(i) })
+        compare(config.keyboardStyle, "find")
+        var vim = findChild(card, "choiceSegment-keyboardStyle-1")
+        verify(vim !== null)
+        vim.pick()
+        compare(config.keyboardStyle, "vim")
+        verify(calls.length >= 1, "picking should move the caret to the row")
+        compare(calls[0], idx)
+    }
+
+    // A multi-select row reuses the same track of segments, but every lit piece
+    // is filled rather than one held choice: the four caption details are all
+    // visible at once and each can be turned off without touching the rest.
+    function test_multi_row_lights_every_chosen_option() {
+        config.reset()
+        var idx = flatIndexFor("albumInfoParts")
+        verify(idx >= 0, "albumInfoParts should be in the visible list")
+        card.index = idx
+        card.editMode = false
+        wait(50)
+
+        var segs = []
+        for (var i = 0; i < 4; i++) {
+            var area = findChild(card, "choiceSegment-albumInfoParts-" + i)
+            verify(area !== null, "option " + i + " has no segment")
+            segs.push(area.parent)
+        }
+        // The resting set lights all four; the value text repeats none of them.
+        for (var j = 0; j < segs.length; j++)
+            compare(segs[j].on, true, "segment " + j + " should start lit")
+        var track = findChild(card, "choiceTrack-albumInfoParts")
+        verify(track !== null, "the row has no segment track")
+        var value = findChild(track.parent, "valueText")
+        verify(value !== null, "the row has no single value text")
+        compare(value.visible, false,
+            "a multi row spells its options out instead of printing one word")
+
+        var year = findChild(card, "choiceSegment-albumInfoParts-2")
+        year.pick()
+        compare(config.albumInfoParts, ["artist", "title", "duration"])
+        compare(segs[2].on, false, "picking a lit piece should darken it")
+        wait(0)
+        compare(segs[2].on, false)
+
+        year.pick()
+        compare(config.albumInfoParts, ["artist", "title", "year", "duration"])
+        compare(segs[2].on, true)
+    }
+
+    // The panel's fallback keymap moves an attention cursor across the segments
+    // and toggles the one it lands on, keeping edit mode open for further lights.
+    function test_multi_row_keyboard_walks_and_toggles_segments() {
+        config.reset()
+        config.togglePart(entryFor("albumInfoParts"), "artist")
+        compare(config.albumInfoParts, ["title", "year", "duration"])
+        card.index = flatIndexFor("albumInfoParts")
+        card.editMode = true
+        card.partIndex = 0
+        wait(50)
+
+        compare(card.partIndex, 0)
+        card.movePart(1)
+        compare(card.partIndex, 1)
+        card.movePart(2)
+        compare(card.partIndex, 3, "the cursor stops on the last segment")
+        card.movePart(1)
+        compare(card.partIndex, 3)
+
+        // Segment 3 is Length, which is lit; Enter turns it off and leaves the
+        // caret where it is so another light can be changed without reopening.
+        card.togglePart()
+        compare(config.albumInfoParts, ["title", "year"])
+        compare(card.editMode, true)
+        compare(card.partIndex, 3)
+
+        card.movePart(-1)
+        card.togglePart()
+        compare(config.albumInfoParts, ["title"])
+        compare(card.editMode, true)
+    }
+
+    // Switches are choices too: both states are on screen rather than one word
+    // that hides its alternative.
+    function test_a_switch_draws_both_states() {
+        var idx = flatIndexFor("wrapAround")
+        verify(idx >= 0)
+        card.index = idx
+        wait(50)
+
+        verify(findChild(card, "choiceSegment-wrapAround-0") !== null)
+        var off = findChild(card, "choiceSegment-wrapAround-1")
+        verify(off !== null)
+        off.pick()
+        compare(config.wrapAround, false)
     }
 
     function test_native_editor_forwards_only_command_keys() {
