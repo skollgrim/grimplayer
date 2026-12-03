@@ -131,6 +131,56 @@ TestCase {
         card.editMode = false
     }
 
+    // Every numeric row shares one slider. Its knob has to sit on a different
+    // pixel for every rung, including the first two and last two: clamping a
+    // 12px knob to the track ends used to park 6px and 8px (or 26px and 28px)
+    // on the same spot even while the value changed. A click at the knob's
+    // centre must pick the rung the knob is showing.
+    function test_every_slider_rung_has_its_own_handle_position() {
+        var checked = 0
+        for (var s = 0; s < config.entries.length; s++) {
+            var e = config.entries[s]
+            if (!config.isSlider(e)) continue
+            var idx = flatIndexFor(e.key)
+            verify(idx >= 0, e.key + " is not a visible row")
+            card.index = idx
+            card.editMode = true
+            wait(50)
+
+            var track = findChild(card, "sliderTrack-" + e.key)
+            var knob = findChild(card, "sliderHandle-" + e.key)
+            var fill = findChild(card, "sliderFill-" + e.key)
+            verify(track !== null, e.key + " has no slider track")
+            verify(knob !== null, e.key + " has no slider handle")
+            verify(fill !== null, e.key + " has no slider fill")
+            var travel = knob.parent.width - knob.width
+            verify(travel > 0, e.key + " has no room for the knob to travel")
+
+            var previous = -1
+            for (var i = 0; i < e.options.length; i++) {
+                config.assign(e, e.options[i])
+                wait(0)
+                var centre = knob.x + knob.width / 2
+                var expected = knob.width / 2
+                    + travel * i / (e.options.length - 1)
+                verify(knob.x > previous,
+                    e.key + " rung " + i + " did not move the handle")
+                verify(Math.abs(centre - expected) < 0.5,
+                    e.key + " rung " + i + " is off its step")
+                verify(Math.abs(fill.width - centre) < 0.5,
+                    e.key + " rung " + i + " fill does not end at the handle")
+                previous = knob.x
+                if (config.isActive(e)) {
+                    track.pick(centre)
+                    compare(config.valueFor(e), e.options[i],
+                        e.key + " centre click picked the wrong rung")
+                }
+            }
+            checked++
+        }
+        verify(checked > 10, "only " + checked + " sliders were checked")
+    }
+
     // A named choice is drawn in full: one segment per option. Picking one
     // moves the caret through the panel's path and assigns the value, the way a
     // click does. That is the point of showing them -- choosing stops being a

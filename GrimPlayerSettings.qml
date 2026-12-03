@@ -198,6 +198,7 @@ Item {
 
             required property var modelData
             readonly property var entryData: modelData.entry
+            readonly property string keyName: String(entryData && entryData.key ? entryData.key : "")
             readonly property var opts: entryData.options || []
             readonly property bool numeric: root.config ? root.config.isSlider(entryData) : false
             readonly property bool textRow: root.config ? root.config.isText(entryData) : false
@@ -369,6 +370,20 @@ Item {
                         Layout.preferredWidth: root.sliderWidth
                         Layout.preferredHeight: Math.round(20 * root.uiScale)
 
+                        // The knob has a width, so its centre can only travel
+                        // between half a knob from each end. Measuring the
+                        // fraction over the whole track and then clamping the
+                        // knob inside it parked the first two and last two rungs
+                        // on the same pixel -- a twelve-step size ramp stopped
+                        // moving at 6/8 and 26/28 even as the value changed.
+                        // Walk the fraction over the remaining travel instead,
+                        // and take clicks through the same inset so the knob
+                        // sits under the rung a click picks.
+                        readonly property real knobWidth: Math.min(
+                            Math.round(12 * root.uiScale), width / 2)
+                        readonly property real travel: Math.max(1, width - knobWidth)
+                        readonly property real knobCenter: knobWidth / 2 + travel * row.fraction
+
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width
@@ -377,8 +392,11 @@ Item {
                             color: Util.alpha(root.colForeground, row.selected ? 0.18 : 0.10)
                         }
                         Rectangle {
+                            objectName: "sliderFill-" + row.keyName
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width * row.fraction
+                            // End at the knob's centre, not its trailing edge:
+                            // the fill and the knob then say the same rung.
+                            width: Math.min(parent.width, parent.knobCenter)
                             height: Math.max(1, Math.round(4 * root.uiScale))
                             radius: Math.max(1, Math.round(2 * root.uiScale))
                             color: root.colAccent
@@ -388,11 +406,12 @@ Item {
                         // stack of resting sliders reads as a scale rather than
                         // a row of knobs competing with the labels.
                         Rectangle {
+                            objectName: "sliderHandle-" + row.keyName
                             anchors.verticalCenter: parent.verticalCenter
-                            x: Math.max(0, Math.min(parent.width - width, parent.width * row.fraction - width / 2))
-                            width: Math.round(12 * root.uiScale)
-                            height: Math.round(12 * root.uiScale)
-                            radius: Math.round(6 * root.uiScale)
+                            x: parent.travel * row.fraction
+                            width: parent.knobWidth
+                            height: parent.knobWidth
+                            radius: width / 2
                             color: root.colAccent
                             border.width: (row.selected && root.editMode) ? 2 : 1
                             border.color: root.colBackground
@@ -400,7 +419,7 @@ Item {
                         }
 
                         MouseArea {
-                            objectName: "sliderTrack-" + String(row.entryData && row.entryData.key ? row.entryData.key : "")
+                            objectName: "sliderTrack-" + row.keyName
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -408,7 +427,8 @@ Item {
                                 // A greyed row's track is inert: clicks do nothing.
                                 if (!row.active) return
                                 if (row.opts.length === 0) return
-                                var f = Math.max(0, Math.min(1, mx / width))
+                                var f = Math.max(0, Math.min(1,
+                                    (mx - parent.knobWidth / 2) / parent.travel))
                                 var i = Math.round(f * (row.opts.length - 1))
                                 // Move the caret through the same path as a keyboard
                                 // move, so an open text draft is committed before the
