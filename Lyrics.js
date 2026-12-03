@@ -70,6 +70,17 @@ function parse(text) {
     return sorted
 }
 
+// The position sent to MPD for a timed lyric, in seconds with hundredths kept.
+// Rounding a LRC time like 83.45 down to 83 put the playhead before the line's
+// own highlight lead, so the words still showed the previous line and the next
+// line key aimed at 83.45 again -- stuck on the same line. MPD's seek accepts
+// fractions, so there is no reason to lose the resolution the file carries.
+function seekTime(seconds) {
+    var t = Number(seconds)
+    if (!isFinite(t)) return -1
+    return Math.max(0, Math.round(t * 100) / 100)
+}
+
 // Index of the last timed line the clock has reached, or -1 before the first
 // one. The quarter second of lead lets a line light up as it is sung rather
 // than after the word has gone by. Any LRC offset is already baked into the
@@ -201,6 +212,7 @@ function helperArgs(options) {
 if (typeof module !== "undefined" && module.exports) {
     module.exports = {
         parse: parse,
+        seekTime: seekTime,
         activeIndex: activeIndex,
         lineTarget: lineTarget,
         scrollTarget: scrollTarget,

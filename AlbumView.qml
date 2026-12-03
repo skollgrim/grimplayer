@@ -58,8 +58,9 @@ Item {
     property bool showYear: true
     property bool showDuration: true
     // How large the caption is. It follows the titles' alignment and sits just
-    // above them. The caption is always drawn as a label: the artist takes the
-    // panel's ink at a medium weight, and the credit line beneath stays muted.
+    // above them. The caption is always drawn as a label: every line is bold,
+    // with the artist in the panel's ink and the credit line beneath muted, so
+    // the heading stands apart from the titles it introduces.
     property int infoSize: 12
     // Where the caption sits. "titles" keeps it directly above the centred
     // titles as one block, so it moves with the album's length. "top" pins it to
@@ -242,7 +243,8 @@ Item {
             text: root.headingText
             textFormat: Text.PlainText
             // The artist names the record first, so it takes the panel's ink at
-            // the label's medium weight; the credit line below stays muted.
+            // the heading's bold weight; the credit line below stays muted but
+            // shares that weight, so all the heading details read as one label.
             color: root.colForeground
             opacity: 0.92
             font.family: root.themeFont.family
@@ -251,7 +253,7 @@ Item {
             // a year or a duration. Other faces without the feature ignore it.
             font.features: { "zero": 1 }
             font.pixelSize: root.infoTitleFont
-            font.weight: Font.Medium
+            font.weight: Font.Bold
             font.letterSpacing: 0.4
             horizontalAlignment: root.textAlignment
             elide: Text.ElideRight
@@ -259,7 +261,8 @@ Item {
 
         // Album, year and playing time on one line: a record is cited as a
         // single credit, not as three stacked labels. It is the artist's
-        // subtitle, so it stays muted and one step smaller.
+        // subtitle, so it stays muted and one step smaller but keeps the bold
+        // weight of the heading above it.
         Text {
             objectName: "detailMeta"
             width: parent.width
@@ -271,7 +274,7 @@ Item {
             font.family: root.themeFont.family
             font.features: { "zero": 1 }
             font.pixelSize: root.infoRowFont
-            font.weight: Font.Medium
+            font.weight: Font.Bold
             font.letterSpacing: 0.4
             horizontalAlignment: root.textAlignment
             elide: Text.ElideRight

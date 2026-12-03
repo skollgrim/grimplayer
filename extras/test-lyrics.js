@@ -151,6 +151,24 @@ check("lineTarget: the ends stop or restart", () => {
     assert.equal(Lyrics.lineTarget(timed, 5, -1), 5)
 })
 
+check("seekTime: keeps the hundredths a timed lyric carries", () => {
+    assert.equal(Lyrics.seekTime(83.45), 83.45)
+    assert.equal(Lyrics.seekTime(83.454), 83.45)
+    assert.equal(Lyrics.seekTime(0), 0)
+    assert.equal(Lyrics.seekTime(NaN), -1)
+})
+
+check("lineTarget: a centisecond line no longer traps the next press", () => {
+    const fractional = lines([[10, "one"], [83.45, "two"], [90, "three"]])
+    const target = Lyrics.lineTarget(fractional, 10, 1)
+    assert.equal(target, 83.45)
+    assert.equal(Lyrics.activeIndex(fractional, Lyrics.seekTime(target)), 1)
+    // A whole-second seek landed before the line's own highlight lead, so the
+    // next press aimed at 83.45 again and the words never moved on.
+    assert.equal(Lyrics.activeIndex(fractional, Math.round(target)), 0)
+    assert.equal(Lyrics.lineTarget(fractional, Lyrics.seekTime(target), 1), 90)
+})
+
 check("lineTarget: an LRC offset moves the seek with the words", () => {
     const shifted = Lyrics.parse("[offset:-1000]\n[00:10.00] early\n[00:12.00] later")
     assert.equal(Lyrics.lineTarget(shifted, 11.5, 1), 13)

@@ -96,11 +96,11 @@ TestCase {
     function test_caption_and_titles_form_one_centred_block() {
         setDetails(true, true, true, true)
         compare(view.infoSize, 12)
-        // Both headers are labels now: the artist takes the foreground at a
-        // medium weight, and the credit line sits a step back.
-        compare(headingDetail.font.weight, Font.Medium)
+        // Both heading lines are labels now: every detail is bold, with the
+        // artist in the foreground and the credit line a step back.
+        compare(headingDetail.font.weight, Font.Bold)
         compare(headingDetail.opacity, 0.92)
-        compare(metaDetail.font.weight, Font.Medium)
+        compare(metaDetail.font.weight, Font.Bold)
         compare(metaDetail.opacity, 0.85)
         verify(caption.y > 8, "the caption should not hug the top edge")
         var gap = flick.y - (caption.y + caption.height)

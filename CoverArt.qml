@@ -103,6 +103,8 @@ Item {
     readonly property color colBackground: theme ? theme.background : Color.background
     readonly property color colForeground: theme ? theme.foreground : Color.foreground
     readonly property color colMuted: theme ? theme.muted : Color.muted
+    readonly property color colAccent: theme ? theme.accent : Color.accent
+    readonly property bool lightPanel: theme ? theme.light : false
 
     // ---- cover palette ----
     //
@@ -794,6 +796,14 @@ Item {
     property bool coverBorder: true
     property int coverBorderWidth: 1
 
+    // A soft ground behind the framed artwork: a blurred accent silhouette and
+    // a short contact shadow. It sits behind the ring, so turning the ring off
+    // leaves the glow rather than removing both. Off is the flat frame. The
+    // caller enables this only for album view and karaoke's side cover; the
+    // library's pane and floating cover, the background wash, the up-next tile
+    // and the tag editor's thumbnail stay flat.
+    property bool coverGlow: false
+
     // Corner radius of the artwork in logical pixels. Zero draws it as a plain
     // square, corner to corner; the ring above follows the same radius, so a
     // square cover gets a square ring.
@@ -1247,6 +1257,56 @@ Item {
     // children gate on paintsCover for that reason; this stays as the right
     // default when nothing overrides it.
     visible: root.paintsCover
+
+    // Ambient ground: the cover's accent silhouette, blurred into the pane, plus
+    // a short shadow beneath it so the frame sits on the surface rather than
+    // floating over it. Both come from the one MultiEffect pass, which is the
+    // cheapest way to draw them together; the source is a plain colour, so no
+    // second copy of the artwork is decoded or blurred. The silhouette reaches
+    // past the frame before it blurs, so the halo starts outside the picture
+    // rather than being clipped to its edge. The effect only runs while there is
+    // real art, and the caller turns it off for washes and thumbnails. Static: it
+    // is re-rendered on an album or layout change, never animated.
+    Item {
+        id: glow
+        anchors.fill: parent
+        visible: root.coverGlow && root.showingArt
+
+        // The halo is a share of the frame, not a fixed number of pixels: the
+        // floating corner cover is small while album view and karaoke draw a
+        // much larger one, and the same glow should read the same on both.
+        readonly property real span: Math.min(width, height)
+        readonly property int reach: Math.max(3, Math.round(span * 0.04))
+        readonly property int blurRadius: Math.max(10, Math.round(span * 0.16))
+        readonly property int shadowDrop: Math.max(2, Math.round(span * 0.02))
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: parent.width + 2 * glow.reach
+            height: parent.height + 2 * glow.reach
+            radius: root.cornerRadius + glow.reach
+            // The glow is the panel's own accent token: when adaptive colouring
+            // is on that is the cover's derived accent, so the halo belongs to
+            // the sleeve; with it off it is the shell accent. Not a fixed hue.
+            color: Util.alpha(root.colAccent, root.lightPanel ? 0.38 : 0.50)
+            layer.enabled: true
+            layer.smooth: true
+            layer.effect: MultiEffect {
+                blurEnabled: true
+                blur: 1.0
+                // MultiEffect stops at 64; the multiplier carries a large frame
+                // past that without raising the lookup count.
+                blurMax: Math.min(64, glow.blurRadius)
+                blurMultiplier: Math.max(0, (glow.blurRadius - 64) / 64)
+                shadowEnabled: true
+                shadowColor: "#ff000000"
+                shadowBlur: 0.85
+                shadowOpacity: root.lightPanel ? 0.40 : 0.62
+                shadowHorizontalOffset: 0
+                shadowVerticalOffset: glow.shadowDrop
+            }
+        }
+    }
 
     // Outward border: a larger rounded rectangle behind the artwork, so the
     // visible ring sits on the dark pane background rather than on the image.

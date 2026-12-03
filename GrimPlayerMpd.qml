@@ -21,6 +21,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "Covers.js" as Covers
+import "Lyrics.js" as Lyrics
 import "Paths.js" as Paths
 import "TagFrames.js" as TagFrames
 
@@ -1980,7 +1981,11 @@ Item {
     // the caller rather than a silent no-op.
     function seekFraction(fraction) {
         if (root.current.Id === undefined || !root.status.duration) return -1
-        var target = Math.max(0, Math.round(fraction * root.status.duration))
+        // Keep the hundredths a timed lyric carries. Whole-second seeks landed
+        // short of lines whose time had a fraction past the highlighter's lead,
+        // so stepping to the next line kept picking the same line again.
+        var target = Lyrics.seekTime(fraction * root.status.duration)
+        if (target < 0) return -1
         root.command("seekid " + root.current.Id + " " + target)
         return target
     }

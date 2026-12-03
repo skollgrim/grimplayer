@@ -230,8 +230,8 @@ TestCase {
         compare(card.editMode, true)
     }
 
-    // Switches are choices too: both states are on screen rather than one word
-    // that hides its alternative.
+    // Switches are choices too: both states are on screen, off first and on last
+    // rather than one word that hides its alternative.
     function test_a_switch_draws_both_states() {
         var idx = flatIndexFor("wrapAround")
         verify(idx >= 0)
@@ -239,10 +239,14 @@ TestCase {
         wait(50)
 
         verify(findChild(card, "choiceSegment-wrapAround-0") !== null)
-        var off = findChild(card, "choiceSegment-wrapAround-1")
+        var off = findChild(card, "choiceSegment-wrapAround-0")
         verify(off !== null)
+        var on = findChild(card, "choiceSegment-wrapAround-1")
+        verify(on !== null)
         off.pick()
         compare(config.wrapAround, false)
+        on.pick()
+        compare(config.wrapAround, true)
     }
 
     function test_native_editor_forwards_only_command_keys() {

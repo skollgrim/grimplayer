@@ -174,6 +174,7 @@ TestCase {
             fontBody: "nowPlaying", stripSeparator: "nowPlaying", stripSeekEdge: "nowPlaying",
             stripSeekerOnly: "nowPlaying", progressInline: "nowPlaying", quietTime: "nowPlaying",
             coverRoundness: "artwork",
+            coverGlow: "artwork",
             albumCoverRound: "album", karaokeCoverRound: "karaoke",
             albumCoverScale: "album", karaokeCoverScale: "karaoke",
             fontCaption: "album",
@@ -795,6 +796,29 @@ TestCase {
         compare(entryFor("karaokeCoverRound").label, "Rounded cover")
     }
 
+    // The artwork choices start from the smallest and least assertive end, so
+    // the first nudge in either direction is the gentlest one. Cover glow is a
+    // separate visual switch from the ring: off is a flat frame, and the default
+    // keeps the new grounded look.
+    function test_artwork_option_orders_and_cover_glow() {
+        var decode = entryFor("coverDecodeSize")
+        var align = entryFor("coverBandAlign")
+        var glow = entryFor("coverGlow")
+        verify(decode !== null, "the cover decode size row should exist")
+        verify(align !== null, "the cover position row should exist")
+        verify(glow !== null, "the cover glow row should exist")
+        compare(decode.options[0], "medium")
+        compare(decode.options[decode.options.length - 1], "full")
+        compare(align.options[0], "bottom")
+        compare(align.options[align.options.length - 1], "top")
+        compare(config.codeDefaults.coverGlow, true)
+        compare(config.coverGlow, true)
+        config.assign(glow, false)
+        compare(config.coverGlow, false)
+        config.applyStored({ coverGlow: true })
+        compare(config.coverGlow, true)
+    }
+
     // The library keeps its cover size under Artwork; the two larger framed
     // covers now carry their own size rows in their own tabs.
     function test_large_covers_have_their_own_size_rows() {
@@ -1359,6 +1383,31 @@ TestCase {
             verify(e.options.length >= 2 && e.options.length <= 4,
                 e.key + " has too many options for one row of segments")
         }
+    }
+
+    // A switch always reads off, on from left to right: the resting, quieter
+    // state sits first, so a nudge to the right is the one that enables it.
+    function test_switches_put_off_before_on() {
+        for (var i = 0; i < config.entries.length; i++) {
+            var e = config.entries[i]
+            if (!config.isChoice(e) || typeof e.options[0] !== "boolean") continue
+            compare(e.options[0], false, e.key + " should start with off")
+            compare(e.options[e.options.length - 1], true,
+                e.key + " should end with on")
+        }
+    }
+
+    // Karaoke's cover choices run from least visible to most: hidden, beside,
+    // then the background wash.
+    function test_karaoke_cover_choices_run_hidden_to_background() {
+        var e = entryFor("karaokeCover")
+        verify(e !== null, "the karaoke cover row should exist")
+        compare(e.options[0], "hide")
+        compare(e.options[1], "side")
+        compare(e.options[2], "background")
+        compare(config.optionText(e, "hide"), "Hidden")
+        compare(config.optionText(e, "side"), "Beside")
+        compare(config.optionText(e, "background"), "Background")
     }
 
     // Segments print the same words the single value did, including a row's own

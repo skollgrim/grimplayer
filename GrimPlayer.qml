@@ -1373,8 +1373,8 @@ Item {
     readonly property bool lyricsMetaVisible: root.lyricsPlate.metaVisible
     readonly property string lyricsMetaText: root.lyricsPlate.meta
 
-    // Both headers are drawn as labels: the same inked heading and muted credit
-    // line, and the same short gap above the words. Their pixel sizes are
+    // Both headings are drawn as labels: the same bold inked heading and muted
+    // credit line, and the same short gap above the words. Their pixel sizes are
     // separate, so karaoke can be read at its own distance.
     readonly property int lyricsDetailTitleFont: Math.max(6,
         Math.round(prefs.karaokeInfoSize * prefs.uiScale))
@@ -2327,7 +2327,7 @@ Item {
                                     font.family: root.themeFont.family
                                     font.features: { "zero": 1 }
                                     font.pixelSize: root.lyricsDetailTitleFont
-                                    font.weight: Font.Medium
+                                    font.weight: Font.Bold
                                     font.letterSpacing: 0.4
                                     elide: Text.ElideRight
                                 }
@@ -2346,7 +2346,7 @@ Item {
                                     font.family: root.themeFont.family
                                     font.features: { "zero": 1 }
                                     font.pixelSize: root.lyricsDetailRowFont
-                                    font.weight: Font.Medium
+                                    font.weight: Font.Bold
                                     font.letterSpacing: 0.4
                                     elide: Text.ElideRight
                                 }
@@ -2819,6 +2819,12 @@ Item {
             // switch (see coverRoundnessForView).
             coverBorder: prefs.coverBorder && !root.karaokeCoverBackground
             coverBorderWidth: prefs.coverBorderWidth
+            // A background cover is a wash, not a framed picture: no ring, no
+            // rounded corners, and no glow. The library's pane and floating
+            // cover stay flat too: the ambient ground belongs to album view and
+            // karaoke's side cover, the two large framed placements.
+            coverGlow: prefs.coverGlow && !root.karaokeCoverBackground
+                && (root.albumView || root.karaokeView)
             cornerRadiusPx: root.coverRoundnessForView
             placeholder: prefs.coverPlaceholder && !root.karaokeCoverBackground
             fetchCovers: prefs.fetchCovers

@@ -15,7 +15,7 @@ With **Adaptive colours** on, the panel follows the playing album's sleeve:
 
 - **Simple, minimal, three-pane layout** for browsing artists, albums and tracks.
 - **Album-focused** — plays albums locally and offline with no queue management or saved playlists.
-- **Cover art** — finds covers in the album folder, falls back to embedded art (extracted with `ffmpeg` and cached), and can optionally fetch missing covers online. **Artwork rounding** under Artwork sets the cover's corner radius from 0 (square) to 24px; the border ring follows it. Album view and karaoke each have a **Rounded cover** switch, on by default, that gives their large framed cover a 20px radius instead; turning it off follows the global radius. Karaoke's background wash stays square.
+- **Cover art** — finds covers in the album folder, falls back to embedded art (extracted with `ffmpeg` and cached), and can optionally fetch missing covers online. **Artwork rounding** under Artwork sets the cover's corner radius from 0 (square) to 24px; the border ring follows it. Album view and karaoke each have a **Rounded cover** switch, on by default, that gives their large framed cover a 20px radius instead; turning it off follows the global radius. Karaoke's background wash stays square. **Cover glow**, also under Artwork and on by default, adds a static cover-tinted halo and a short shadow behind the large framed cover in album view and karaoke; off leaves it flat, and the library's cover never takes it.
 - **Responsive artwork** — the cover gets its own pane on a window with room for it, and folds back to a small floating corner cover when the window is small. `Cover pane` pins that on or off, or leaves it to `auto`, which measures the window against the monitor it is on; `Pane above` tunes the window size floor the pane is kept to.
 - **Adaptive colours** — optionally matches the panel's colors to the playing album.
 - **A strip that gives way** — on a narrow window the now-playing strip tightens its margins and shortens the volume track, then drops the track and keeps the speaker, so the title and the transport never squeeze each other. Optional refinements draw a quiet **Strip separator** along its top edge in the pane rule colour and width, or turn the seeker itself into that boundary with **Seeker as edge**, which holds **Inline progress** on while it is active. **Seeker only** is a separate switch that reduces the whole footer to one square accent bar, filling the strip on all four sides; its height comes from the existing **Seeker height** row, moved directly under the switch and extended from 3px to 25px, so the same rung edits both arrangements. It takes precedence over the separator, top gap and seeker edge visually while leaving every stored choice underneath untouched. Inline progress puts `elapsed | seek | total` on one row so the strip gives back the clock's empty space, and a taller seeker gets a taller strip so the title keeps its room. **Now playing bar** hides the whole footer — title, seeker and transport — so the views, album view included, can use the full height; `Alt` + `P` toggles the same setting. **Seeker only** pairs with it as `Alt` + `Shift` + `P`:
@@ -353,7 +353,9 @@ that line in the middle of the view as playback moves, while **Highlight only**
 marks it without scrolling. The lines around it fade so the reading line stands
 out. A manual scroll pauses following for the configured wait rather than
 fighting the wheel. Plain lyrics still display, just without a time to mark or
-seek to; clicking a timed line seeks to it.
+seek to; clicking a timed line seeks to it. Line jumps keep the timestamp's
+hundredths, so a line at `1:23.45` lands on that line and the next-line key
+keeps advancing.
 
 Every lyric choice lives under **Karaoke view**, since the words themselves are
 that surface wherever they appear. It holds both what karaoke alone controls and
@@ -362,8 +364,8 @@ current one dim, how long a manual scroll holds before following resumes,
 click-to-seek, alongside **Highlight** — marking the
 current line, with scrolling as a secondary value of that setting — lyrics size
 as an offset from the theme, alignment, the heading, the words' vertical margin,
-and karaoke's cover placement — beside the lyrics, behind them as a low-opacity
-background, or nowhere — with the background's own size and opacity. The heading
+and karaoke's cover placement — hidden, beside the lyrics, or behind them as a low-opacity
+background — with the background's own size and opacity. The heading
 is one group: **Heading details** chooses what it says, and **Heading position**
 and **Heading size** indent beneath it to place and size those same pieces.
 Those word settings also dress the lyrics beside album view's titles;
@@ -412,16 +414,17 @@ of **Heading details** share one byline — **Artist** and **Title** read
 **Length** form one credit line under it — `album · length` — so any piece can
 stand alone and a missing one drops out without leaving a separator or a
 dangling dash. With no artist lit the title heads the line; with no title the
-artist stands alone. The heading is always drawn as a label: the performance line
-takes the panel's ink at a medium weight and the credit line stays muted, the
-same look as album view's heading. **Heading size** under Karaoke view sets
+artist stands alone. The heading is always drawn as a label: every line is bold,
+with the performance line taking the panel's ink and the credit line staying
+muted, the same look as album view's heading. **Heading size** under Karaoke view sets
 their pixel size on its own slider, resting at 12px. A set too long to fit puts
 the heading at the top and scrolls the words beneath it.
-The **Cover** setting puts a
+The **Cover** setting runs from **Hidden** through **Beside** to **Background**.
+**Beside** puts a
 full-size cover to the right of the lyrics, matching the artwork pane at full
-size, which shifts the text left into the room that leaves; in **Background** it
+size, which shifts the text left into the room that leaves; **Background**
 lays the cover over the view at the chosen size and opacity with the lyrics on
-top, and **Hidden** leaves the text centred on its own. It is a view of the same
+top, while **Hidden** leaves the text centred on its own. It is a view of the same
 window, toggled exactly like `Alt` + `A` — press it again to go back to the
 browser, or press `Alt` + `A` to step straight to album view. The shared
 settings still apply where they make sense — spacing, dimming, resume,
@@ -457,8 +460,8 @@ plays it at once, rather than selecting it and waiting for `Enter`. Nothing
 playing leaves the current selection in place, so the view still has an album to
 show. The record's heading is two lines. **Heading details** is one row of
 lights — **Artist**, **Album**, **Year** and **Length** — and every lit piece is
-written. The artist takes the heading, in the panel's ink at a medium weight;
-without one the album name takes that line. Album, year and running time are one
+written. Every heading line is bold: the artist takes the ink, and without one
+the album name takes that line. Album, year and running time are one
 credit line under it — `album · year · length`, cited in that order — rather than
 three rows, so any piece can stand alone and a missing one drops out without
 leaving a separator. The heading is always drawn as a label now, so **Heading
@@ -490,7 +493,9 @@ album view uses **Cover size** under Album view, karaoke's framed cover uses
 **Cover size** under Karaoke view, and its background wash uses **Background
 cover size** while it is showing. Album view runs from 50% to 150% of the natural
 fit, karaoke from 50% to 110%, each stopping short of the room the titles or
-words need. Hovering a
+words need. **Cover glow** under Artwork dresses album view and karaoke's side
+cover only; the library's pane and floating cover stay flat. So do the
+background wash, the up-next thumbnail and the tag editor's preview. Hovering a
 title lights it exactly as the caret does, but the highlight follows a live pointer: a key press
 hides the cursor and takes the highlight with it, and moving the pointer again
 brings both back.

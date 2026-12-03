@@ -164,6 +164,7 @@ Item {
         property bool quietTime: true
 
         property bool coverBorder: false
+        property bool coverGlow: true
         property bool coverPlaceholder: true
         property int coverBorderWidth: 1
 
@@ -498,7 +499,7 @@ Item {
                     "keyboardStyle", "rowSpacing", "findPlace",
                     "findScale", "rowSeparators",
                     "focusGlow", "paneHeadings", "paneSeparators", "borderWidth", "stripSeparator",
-                    "stripSeekEdge", "stripSeekerOnly", "progressInline", "quietTime", "coverBorder", "coverPlaceholder",
+                    "stripSeekEdge", "stripSeekerOnly", "progressInline", "quietTime", "coverBorder", "coverGlow", "coverPlaceholder",
                     "coverBorderWidth", "coverRoundness", "albumCoverRound", "karaokeCoverRound",
                     "upNextCover", "upNextCoverSize",
                     "albumInfoParts",
@@ -934,6 +935,7 @@ Item {
     readonly property bool progressInline: store.stripSeekEdge || store.progressInline
     readonly property bool quietTime: store.quietTime
     readonly property bool coverBorder: store.coverBorder
+    readonly property bool coverGlow: store.coverGlow
     readonly property bool coverPlaceholder: store.coverPlaceholder
     readonly property int coverBorderWidth: store.coverBorderWidth
     readonly property bool upNextCover: store.upNextCover
@@ -1109,7 +1111,7 @@ Item {
             section: "general",
             label: "Wrap lists",
             hint: "Down on the last row goes to the top, up on the first goes to the last; applies to album view's track list too",
-            options: [true, false]
+            options: [false, true]
         },
         {
             key: "findPlace",
@@ -1155,21 +1157,21 @@ Item {
             section: "general",
             label: "Adaptive colours",
             hint: "Follow the current album cover instead of the shell theme",
-            options: [true, false],
+            options: [false, true],
         },
         {
             key: "fetchCovers",
             section: "general",
             label: "Fetch covers",
             hint: "Look a cover up on iTunes or Deezer when an album has none, and cache it",
-            options: [true, false],
+            options: [false, true],
         },
         {
             key: "lyricsDownloads",
             section: "general",
             label: "Fetch lyrics",
             hint: "Ask lrclib when a track has no lyrics on disk, for both views; off keeps the player local-only",
-            options: [true, false],
+            options: [false, true],
         },
 
         // ---- Library ----
@@ -1197,7 +1199,7 @@ Item {
             section: "library",
             label: "Row lines",
             hint: "Draw a faint line between rows in each pane",
-            options: [true, false],
+            options: [false, true],
         },
         {
             key: "fontSubtitle",
@@ -1212,7 +1214,7 @@ Item {
             section: "library",
             label: "Headings",
             hint: "Show the pane name over a rule at the top; off starts the lists at the very top",
-            options: [true, false],
+            options: [false, true],
         },
         {
             key: "fontBodySmall",
@@ -1239,7 +1241,7 @@ Item {
             section: "library",
             label: "Pane dividers",
             hint: "Draw the rules between the list panes and the artwork pane",
-            options: [true, false],
+            options: [false, true],
         },
         {
             key: "borderWidth",
@@ -1263,7 +1265,7 @@ Item {
             section: "library",
             label: "Dim unfocused",
             hint: "Fade the two unfocused panes so the active one stands out",
-            options: [true, false]
+            options: [false, true]
         },
         {
             key: "trackNumberFormat",
@@ -1278,7 +1280,7 @@ Item {
             section: "library",
             label: "Quiet numbers",
             hint: "Draw track numbers in the muted ink, like the durations, so the titles lead",
-            options: [true, false],
+            options: [false, true],
         },
 
         // Album years labels the albums pane, so it closes the Library block.
@@ -1287,7 +1289,7 @@ Item {
             section: "library",
             label: "Album years",
             hint: "Prefix each album with its release year, read from the Date tag",
-            options: [true, false]
+            options: [false, true]
         },
 
         // ---- Now playing ----
@@ -1299,14 +1301,14 @@ Item {
             section: "nowPlaying",
             label: "Now playing bar",
             hint: "Show the title, seek bar and transport footer; Alt+P toggles it. Karaoke starts without it and toggles its own session state",
-            options: [true, false]
+            options: [false, true]
         },
         {
             key: "stripSeparator",
             section: "nowPlaying",
             label: "Strip separator",
             hint: "Draw a quiet hairline above the now-playing strip in the pane rule colour; Seeker only stands it down without forgetting it",
-            options: [true, false],
+            options: [false, true],
             dependsOn: function () { return !store.stripSeekerOnly }
         },
         {
@@ -1314,7 +1316,7 @@ Item {
             section: "nowPlaying",
             label: "Seeker as edge",
             hint: "Use the seek bar as the strip's full-width top boundary instead of a separate hairline",
-            options: [true, false],
+            options: [false, true],
             orderAfter: "stripSeparator"
         },
         {
@@ -1322,14 +1324,14 @@ Item {
             section: "nowPlaying",
             label: "Seeker only",
             hint: "Reduce the now-playing bar to a square seek bar filling the strip at Seeker height; Alt+Shift+P toggles it, and the separator and top gap stand down while it is on",
-            options: [true, false]
+            options: [false, true]
         },
         {
             key: "progressInline",
             section: "nowPlaying",
             label: "Inline progress",
             hint: "Put elapsed, seek and total on one row and trim the strip to fit. Seeker as edge holds this on",
-            options: [true, false],
+            options: [false, true],
             // The stored value survives, but the card reads On and refuses edits
             // while the seeker is the edge: there is no in-strip bar to stack.
             get: function () { return root.progressInline },
@@ -1342,7 +1344,7 @@ Item {
             section: "nowPlaying",
             label: "Time size",
             hint: "Draw the elapsed and total time in the small body size instead of the regular one",
-            options: [true, false],
+            options: [false, true],
             format: function (v) { return v ? "Small" : "Regular" }
         },
         {
@@ -1408,7 +1410,7 @@ Item {
             section: "artwork",
             label: "Cover border",
             hint: "Ring around the cover art, separate from the pane rules",
-            options: [true, false],
+            options: [false, true],
         },
         {
             key: "coverBorderWidth",
@@ -1429,6 +1431,13 @@ Item {
             format: function (v) { return v === 0 ? "square" : v + " px" }
         },
         {
+            key: "coverGlow",
+            section: "artwork",
+            label: "Cover glow",
+            hint: "Soft shadow and a tint from the cover around the album view and karaoke cover; off leaves it flat",
+            options: [false, true],
+        },
+        {
             key: "coverTransition",
             section: "artwork",
             label: "Cover fade",
@@ -1441,14 +1450,14 @@ Item {
             section: "artwork",
             label: "Placeholder art",
             hint: "Show a CD when the album has no artwork, or leave the space empty",
-            options: [true, false],
+            options: [false, true],
         },
         {
             key: "coverDecodeSize",
             section: "artwork",
             label: "Cover decode size",
             hint: "Maximum resolution to decode embedded art at",
-            options: ["full", "large", "medium"],
+            options: ["medium", "large", "full"],
         },
         // The pane settings sit together, the mode row first, with its dependents
         // grouped under it: the card sits each one directly beneath the row it
@@ -1480,7 +1489,7 @@ Item {
             section: "artwork",
             label: "Cover position",
             hint: "Where the cover sits vertically in the artwork pane",
-            options: ["top", "middle", "bottom"],
+            options: ["bottom", "middle", "top"],
             dependsOn: function () { return store.coverBandMode !== "off" },
             after: "coverBandMode"
         },
@@ -1489,7 +1498,7 @@ Item {
             section: "artwork",
             label: "Cover padding",
             hint: "Margin between the cover and the library pane edges; off runs it flush",
-            options: [true, false],
+            options: [false, true],
             dependsOn: function () { return store.coverBandMode !== "off" },
             after: "coverBandMode"
         },
@@ -1599,14 +1608,14 @@ Item {
             section: "album",
             label: "Lyrics beside tracks",
             hint: "Share album view with the playing track's lyrics; the cover keeps its own pane. The words' size, alignment, heading and highlight come from Karaoke view, their spacing, dimming and resume from Lyrics",
-            options: [true, false],
+            options: [false, true],
         },
         {
             key: "upNextCover",
             section: "album",
             label: "Up next cover",
             hint: "Preview the next album's art in the corner above the now-playing bar",
-            options: [true, false],
+            options: [false, true],
         },
         {
             key: "fontCaption",
@@ -1640,7 +1649,7 @@ Item {
             section: "album",
             label: "Rounded cover",
             hint: "Give album view's cover a fuller 20px corner radius instead of the global Artwork rounding",
-            options: [true, false],
+            options: [false, true],
         },
 
         // ---- Karaoke view ----
@@ -1751,14 +1760,14 @@ Item {
             section: "karaoke",
             label: "Click to seek",
             hint: "Click a timed line in either view to jump to that point in the track",
-            options: [true, false],
+            options: [false, true],
         },
         {
             key: "karaokeCover",
             section: "karaoke",
             label: "Cover",
             hint: "Put the album cover beside the lyrics, behind them at low opacity, or away entirely",
-            options: ["side", "background", "hide"],
+            options: ["hide", "side", "background"],
             format: function (v) {
                 return v === "side" ? "Beside" : v === "background" ? "Background" : "Hidden"
             }
@@ -1778,7 +1787,7 @@ Item {
             section: "karaoke",
             label: "Rounded cover",
             hint: "Give karaoke's side cover a fuller 20px corner radius instead of the global Artwork rounding; a background cover stays square",
-            options: [true, false],
+            options: [false, true],
             dependsOn: function () { return store.karaokeCover === "side" },
             after: "karaokeCover"
         },
