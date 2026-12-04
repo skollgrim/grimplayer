@@ -1,7 +1,7 @@
 # GrimPlayer
 
 An MPD browser for the [Omarchy](https://omarchy.org) shell: artist, album and
-track panes with cover art and a now-playing strip, written as a Quickshell
+track panes with covers and a now-playing strip, written as a Quickshell
 plugin. It talks to MPD over its Unix socket and stays in sync by push, so
 nothing polls.
 
@@ -15,8 +15,8 @@ With **Adaptive colours** on, the panel follows the playing album's sleeve:
 
 - **Simple, minimal, three-pane layout** for browsing artists, albums and tracks.
 - **Album-focused** — plays albums locally and offline with no queue management or saved playlists.
-- **Cover art** — finds covers in the album folder, falls back to embedded art (extracted with `ffmpeg` and cached), and can optionally fetch missing covers online. **Artwork rounding** under Artwork sets the cover's corner radius from 0 (square) to 24px; the border ring follows it. Album view and karaoke each have a **Rounded cover** switch, on by default, that gives their large framed cover a 20px radius instead; turning it off follows the global radius. Karaoke's background wash stays square. **Cover glow**, also under Artwork and on by default, adds a static cover-tinted halo and a short shadow behind the large framed cover in album view and karaoke; off leaves it flat, and the library's cover never takes it.
-- **Responsive artwork** — the cover gets its own pane on a window with room for it, and folds back to a small floating corner cover when the window is small. `Cover pane` pins that on or off, or leaves it to `auto`, which measures the window against the monitor it is on; `Pane above` tunes the window size floor the pane is kept to.
+- **Covers** — finds them in the album folder, falls back to embedded covers (extracted with `ffmpeg` and cached), and can optionally fetch missing ones online. **Cover rounding** under Cover sets the corner radius from 0 (square) to 24px, and the border ring follows it. One value dresses the library's small floating cover, album view and karaoke's side cover; the library's full cover pane and karaoke's background wash stay square. **Cover glow**, under Cover and on by default, adds a static cover-tinted halo and a short shadow behind the large framed cover in album view and karaoke; off leaves it flat, and the library's cover never takes it.
+- **Responsive cover** — the cover gets its own pane on a window with room for it, and folds back to a small floating corner cover when the window is small. `Cover pane` under Library view pins that on or off, or leaves it to `auto`, which measures the window against the monitor it is on; `Pane above` tunes the window size floor the pane is kept to.
 - **Adaptive colours** — optionally matches the panel's colors to the playing album.
 - **A strip that gives way** — on a narrow window the now-playing strip tightens its margins and shortens the volume track, then drops the track and keeps the speaker, so the title and the transport never squeeze each other. Optional refinements draw a quiet **Strip separator** along its top edge in the pane rule colour and width, or turn the seeker itself into that boundary with **Seeker as edge**, which holds **Inline progress** on while it is active. **Seeker only** is a separate switch that reduces the whole footer to one square accent bar, filling the strip on all four sides; its height comes from the existing **Seeker height** row, moved directly under the switch and extended from 3px to 25px, so the same rung edits both arrangements. It takes precedence over the separator, top gap and seeker edge visually while leaving every stored choice underneath untouched. Inline progress puts `elapsed | seek | total` on one row so the strip gives back the clock's empty space, and a taller seeker gets a taller strip so the title keeps its room. **Now playing bar** hides the whole footer — title, seeker and transport — so the views, album view included, can use the full height; `Alt` + `P` toggles the same setting. **Seeker only** pairs with it as `Alt` + `Shift` + `P`:
 shift picks the smaller form of the same bar, the way it does for the size keys. Karaoke starts barless regardless of it and has its own `Alt` + `P` state for the session. **Strip top gap** sets the air above the title from 0 to 24px, starting tight at 2px; the strip grows with it while the title and transport stay put. **Time size** simply picks Small or Regular. All are in Now playing.
@@ -25,24 +25,24 @@ shift picks the smaller form of the same bar, the way it does for the size keys.
 - **Lyrics** — embedded lyrics, a `.lrc`/`.txt` beside the track, or the shared `~/.lyrics` cache, read before anything is fetched; synced lyrics highlight the playing line, and can follow it. The words appear in karaoke or beside album view's titles, with one size, heading, margin and behaviour choice under **Karaoke view**.
 - **Karaoke** (`Alt` + `K`) — turns the open player into a lyrics-only view: large text, centred by default but configurable under **Karaoke view**, the current line bold while marking is on, everything else out of the way.
 - **Album view** (`Alt` + `A`) — a now-playing surface rather than a browser: the album's titles in large centred type, every track but the playing one held back, and the cover beside them. A small preview of the next album's cover sits above the bar, and the playing lyrics can share the surface. `Esc` returns to the browser.
-- **Extensive settings** (`Alt` + `S`) — layout, fonts, spacing, cover art, the album view, lyrics, themes, the music folder and optional features. The music folder types at a visible caret that the arrow keys move, `Ctrl+A` clears it, `Ctrl+V` pastes at the caret, and `~` means your home folder.
+- **Extensive settings** (`Alt` + `S`) — layout, fonts, spacing, covers, the album view, lyrics, themes, the music folder and optional features. The music folder types at a visible caret that the arrow keys move, `Ctrl+A` clears it, `Ctrl+V` pastes at the caret, and `~` means your home folder.
 - **Vim motions (optional)** — pick `Vim` as the Keyboard style and `j` `k` `h` `l` `g` `G` navigate alongside arrows; `Shift` + `h`/`l` seek.
 - **Key reference** (`?`) — quick overview of keys.
 
 ## Optional features
 
 Everything here is optional, and so are the dependencies each one needs. With
-none of it installed the player still browses, plays, and shows any cover art
+none of it installed the player still browses, plays, and shows any cover
 that sits beside the tracks. What a missing dependency costs depends on the
 feature: a cover that cannot be found falls back to the placeholder, while a row
 with a job of its own reports the failure there. The table says which is which.
 
 | Feature | Needs | Without it |
 | --- | --- | --- |
-| Embedded cover art | `ffmpeg` | Albums whose artwork is inside the file fall back to the placeholder; sidecar and fetched art are unaffected. |
+| Embedded covers | `ffmpeg` | Albums whose cover is inside the file fall back to the placeholder; sidecar and fetched covers are unaffected. |
 | Tag and cover editing, country flags | `mid3v2` (MP3) or `metaflac` (FLAC), and `zenity` to pick a cover file | The tag editor opens and shows what the files hold, but saving writes nothing and Browse cannot choose a cover file. |
 | Look up | `python3` with [`mutagen`](https://mutagen.readthedocs.io/) and [`musicbrainzngs`](https://python-musicbrainzngs.readthedocs.io/), and network access | The Match row reports the failure; editing by hand still works. |
-| Fetch covers | `python3` (standard library only) and network access | Albums with no artwork keep the placeholder. On by default; turned off under **General** in the settings. |
+| Fetch covers | `python3` (standard library only) and network access | Albums with no cover keep the placeholder. On by default; turned off under **General** in the settings. |
 | Fetch lyrics | `python3` (standard library only) and network access | Tracks with no lyrics on disk show “No lyrics found”. On by default; turned off under **General** in the settings, which keeps the player local-only. |
 
 ## Requirements
@@ -169,11 +169,11 @@ as noise.
 
 The card is cut into tabs by topic — General (library folder, keys, list wrapping,
 UI scale, card opacity, adaptive colours and fetching), Now playing (the strip),
-Artwork, Library view (the three-pane browser and its row type), Album view and
+Cover, Library view (the three-pane browser and its row type), Album view and
 Karaoke view — so a slider and a switch sit together
 where their subject says they should, and a setting is always in the same place.
 A setting that only matters while another is on — a cover border's width, the
-artwork pane's position — stays on the card but is
+cover pane's position — stays on the card but is
 greyed, sitting directly beneath the setting it waits on, so the row above is why
 it is greyed and you never edit a value nothing reads. Its value is kept for when
 the parent comes back. A setting that adjusts the one above — the heading's
@@ -193,7 +193,7 @@ beside album view's titles pause and resume the same way on a wheel scroll, and
 a timed line click seeks there too; the list keys still drive the record.
 
 In the key reference: it lists the browser keys and how to reach each screen,
-cut into the same topics as the settings card — General, Now playing, Artwork,
+cut into the same topics as the settings card — General, Now playing, Cover,
 Library view, Album view and Karaoke view — each key sitting under the
 topic whose settings it belongs to. A row of chips over the sheet filters it to
 one topic, and `←` / `→` (or `h` / `l`) walk those chips, wrapping past **All**;
@@ -281,7 +281,7 @@ refused rather than guessed at. Look up needs `python3` with `mutagen` and
 `musicbrainzngs` (see Requirements); without them the row reports the failure and
 the editor is otherwise unchanged.
 
-Below the match row is a **Cover art** row: a preview of the
+Below the match row is a **Cover** row: a preview of the
 selection's cover, a **Browse…** button that opens a file chooser in the album
 folder (so the covers already beside the tracks are the first thing on offer), and
 a **Remove** button. The preview is drawn at a size you can actually judge, and
@@ -421,7 +421,7 @@ their pixel size on its own slider, resting at 12px. A set too long to fit puts
 the heading at the top and scrolls the words beneath it.
 The **Cover** setting runs from **Hidden** through **Beside** to **Background**.
 **Beside** puts a
-full-size cover to the right of the lyrics, matching the artwork pane at full
+full-size cover to the right of the lyrics, matching the cover pane at full
 size, which shifts the text left into the room that leaves; **Background**
 lays the cover over the view at the chosen size and opacity with the lyrics on
 top, while **Hidden** leaves the text centred on its own. It is a view of the same
@@ -488,12 +488,14 @@ spacing, follow the tab's `Track alignment`, and the words follow the one
 independently. Their size, header and highlight come from those same word
 settings too. On a window too narrow for both, the titles keep the surface.
 `Alt` + `Shift` + `+` / `-` resizes the cover in whichever view is showing: the
-browser and library view use the artwork-pane **Cover size** under Artwork,
+browser and library view use the cover-pane **Cover size** under Library view,
 album view uses **Cover size** under Album view, karaoke's framed cover uses
 **Cover size** under Karaoke view, and its background wash uses **Background
 cover size** while it is showing. Album view runs from 50% to 150% of the natural
 fit, karaoke from 50% to 110%, each stopping short of the room the titles or
-words need. **Cover glow** under Artwork dresses album view and karaoke's side
+words need. Below that natural fit the art stays centred in its own slot, so the
+titles or words beside it keep their place while the cover shrinks around its
+middle. **Cover glow** under Cover dresses album view and karaoke's side
 cover only; the library's pane and floating cover stay flat. So do the
 background wash, the up-next thumbnail and the tag editor's preview. Hovering a
 title lights it exactly as the caret does, but the highlight follows a live pointer: a key press
@@ -520,7 +522,7 @@ with Nautilus, the desktop `FileManager1` service and `xdg-open` as fallbacks.
 
 ## Notes and limitations
 
-- **Embedded artwork needs `ffmpeg`, and is always the second choice.** MPD can
+- **Embedded covers need `ffmpeg`, and are always the second choice.** MPD can
   serve it (`albumart`), but this plugin talks to MPD over a text socket, and a
   JPEG does not survive that decoding, so the file is handed to `ffmpeg` instead.
   Without it, an album with no sidecar image keeps the placeholder exactly as
@@ -553,7 +555,7 @@ with Nautilus, the desktop `FileManager1` service and `xdg-open` as fallbacks.
   then to `~/Music`. The answer is adopted as an ordinary setting, so the card
   always shows what the player uses and a library you choose is never moved by a
   later hint. `~` expands to your home folder and a relative path is
-  refused, so a typo cannot point tag saves or artwork at a folder that is not
+  refused, so a typo cannot point tag saves or covers at a folder that is not
   the library.
 - **Type-to-find accepts ASCII letters and digits plus `æøåÆØÅ` and `-`.** Widen
   the regex at the bottom of the key handler in `GrimPlayer.qml` for other scripts.

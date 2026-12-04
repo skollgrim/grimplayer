@@ -45,7 +45,7 @@ Item {
         { tag: "", name: "All" },
         { tag: "general", name: "General" },
         { tag: "nowPlaying", name: "Now playing" },
-        { tag: "artwork", name: "Artwork" },
+        { tag: "cover", name: "Cover" },
         { tag: "library", name: "Library view" },
         { tag: "album", name: "Album view" },
         { tag: "karaoke", name: "Karaoke view" }
@@ -106,7 +106,7 @@ Item {
                 { keys: "Alt + T", action: "Tag editor — edit the selection's tags and cover" },
                 { keys: "?", action: "This key reference" },
                 { keys: "Esc", action: "Close a screen" },
-                { keys: "Alt + =  -", action: "Text size for the view on screen" },
+                { keys: "Alt + =  /  -", action: "Text size for the view on screen" },
                 { keys: "j   k", action: "Change row (Keyboard style: Vim)" },
                 { keys: "h   l", action: "Change pane (Keyboard style: Vim)" },
                 { keys: "g   G", action: "First / last row (Keyboard style: Vim)" },
@@ -132,11 +132,11 @@ Item {
             ]
         },
         {
-            tag: "artwork",
-            title: "Artwork",
+            tag: "cover",
+            title: "Cover",
             rows: [
                 { keys: "Alt + C", action: "Cycle the cover for the current view" },
-                { keys: "Alt + Shift + +  -", action: "Cover size in the current view" }
+                { keys: "Alt + Shift + +  /  -", action: "Cover size in the current view" }
             ]
         },
         {

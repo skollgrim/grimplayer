@@ -33,7 +33,7 @@ Item {
         // GrimPlayer.adoptMusicDir); until then -- and for a remote or older MPD
         // that refuses that command -- it starts at $XDG_MUSIC_DIR, or ~/Music.
         // Every local path in the plugin follows it: tag saves, embedded
-        // artwork, sidecar lyrics and the folder shortcut. A value that is not
+        // covers, sidecar lyrics and the folder shortcut. A value that is not
         // an absolute path is refused on load, leaving the default in place
         // rather than pointing every file operation at a path that cannot be
         // right.
@@ -73,7 +73,7 @@ Item {
         property string playingMarker: "left"
         property string coverDecodeSize: "medium"
 
-        // Recolour the whole panel from the playing album's cover art, instead
+        // Recolour the whole panel from the playing album's cover, instead
         // of following the shell theme. Off is the theme-following look.
         property bool adaptiveColors: false
 
@@ -112,28 +112,19 @@ Item {
         // A faint line between rows. Off is the cleaner, flatter look.
         property bool rowSeparators: false
 
-        // Pull the inactive panes back so the focused one reads as foreground.
-        property bool focusGlow: true
-
         // The heading bar atop each pane: the pane's name over an underline rule.
         // Off, the heading and its rule are dropped and the list starts at the
         // very top of the pane.
         property bool paneHeadings: false
 
-        // The vertical rules between the list panes, and between the lists and
-        // the artwork pane. Off drops them so the panes meet with nothing drawn
-        // between.
-        property bool paneSeparators: true
-
         // Line width: the vertical rules between the panes, the underline beneath
         // each pane heading, and the two rules on the now-playing strip. One
         // setting for them all, so lines that meet the eye together carry the same
         // weight -- a divider and a heading underline that disagreed would read as
-        // two different sorts of line. The cover art's ring is deliberately not
-        // one of them: it has its own width (coverBorderWidth) so the art's frame
-        // and the pane rules never drag each other along. This is greyed only
-        // while all four of its homes are off (see the entry), which is the one
-        // state where nothing on screen is drawn with it.
+        // two different sorts of line. The cover's ring is deliberately not
+        // one of them: it has its own width (coverBorderWidth) so the cover's frame
+        // and the pane rules never drag each other along. The pane dividers are
+        // always drawn, so this width always has something to size.
         property int borderWidth: 1
 
         // A quiet hairline along the strip's top edge, in the pane rule colour and
@@ -184,7 +175,7 @@ Item {
         // Where those details sit. "titles" keeps them directly above the
         // centred titles as one block, so they ride with the album's length.
         // "top" pins them to the top of the column at the reading margin, where
-        // they hold still while the album changes and line up with the artwork's
+        // they hold still while the album changes and line up with the cover's
         // frame; a short album then centres below them instead of moving them.
         property string albumInfoPosition: "titles"
         // Absolute pixel size of the album heading, with a 6px floor, independent
@@ -220,15 +211,12 @@ Item {
         // durations, so the titles lead and the numbers read as quiet indexes.
         property bool trackNumberMuted: false
 
-        // Corner radius of the artwork, in logical pixels. Zero draws a plain
-        // square, corner to corner; the border ring follows the same radius. Ten
-        // is the radius the rounded look always had.
-        property int coverRoundness: 10
-
-        // Album view and karaoke frame a large cover, so each can choose the
-        // fuller 20px radius instead of the global artwork radius. Both start on.
-        property bool albumCoverRound: true
-        property bool karaokeCoverRound: true
+        // Corner radius of the cover, in logical pixels. Zero draws a plain
+        // square, corner to corner; the border ring follows the same radius.
+        // One value dresses the library's floating cover, album view and
+        // karaoke's side cover; the library's full pane and karaoke's background
+        // wash stay square.
+        property int coverRoundness: 20
 
         // Which repeat mode the panel is in: 0 off, 1 repeat album, 2 repeat song.
         // Stored here rather than read back from MPD because album repeat is a loop
@@ -243,13 +231,13 @@ Item {
         // reason the repeat mode does.
         property int shuffleMode: 0
 
-        // Artwork sizing, as a percentage of the pane region -- everything above
+        // Cover sizing, as a percentage of the pane region -- everything above
         // the now-playing strip. A share rather than a pixel count, so 100% fills
         // that region from the very top of the player to the strip at any window
         // size, and a smaller value scales with the window instead of meaning one
         // thing on a laptop and another on a large screen. Drives both placements:
-        // the floating corner cover and the artwork pane. The stored value is used
-        // when the artwork pane is pinned on or off; under "auto" the window picks
+        // the floating corner cover and the cover pane. The stored value is used
+        // when the cover pane is pinned on or off; under "auto" the window picks
         // the placement and the panel derives the share to match, so the card hides
         // this slider there. Pinning still moves it between 100% (pane, where the
         // art is the point) and 30% (floating, where it is a corner accent), so
@@ -260,7 +248,7 @@ Item {
         // The covers album view and karaoke size for themselves, as a share of
         // the room each layout can give them: 100 leaves the natural fit alone,
         // smaller values hold the art back. The library/browser cover keeps its
-        // own size under Artwork (coverScale); these two live with their views.
+        // own size under Library view (coverScale); these two live with their views.
         property int albumCoverScale: 100
         property int karaokeCoverScale: 100
 
@@ -270,15 +258,15 @@ Item {
         // this only decides whether the swap is visibly animated.
         property int coverTransition: 400
 
-        // Where the cover art sits: pinned in its own pane on the right ("on"),
+        // Where the cover sits: pinned in its own pane on the right ("on"),
         // pinned as the small floating corner cover ("off"), or left to "auto",
         // which shows the pane on a window with room for it beside the three
         // lists and falls back to the floating cover when the window is small.
         property string coverBandMode: "auto"
 
         // The smallest the panel may get, as a share of the usable width of the
-        // screen it is on, and still keep the artwork pane. At or above that share
-        // the pane shows; smaller than it the art folds into the floating corner
+        // screen it is on, and still keep the cover pane. At or above that share
+        // the pane shows; smaller than it the cover folds into the floating corner
         // cover. A share of the screen rather than a pixel count, so the same
         // tiled half makes the same call on a small laptop and a large desktop
         // instead of the figure meaning one thing on one panel and another on the
@@ -289,18 +277,18 @@ Item {
         // keeps the pane -- and each step down admits smaller windows.
         property int coverBandMinPct: 100
 
-        // Where the cover sits vertically inside the artwork pane: "top",
+        // Where the cover sits vertically inside the cover pane: "top",
         // "middle" or "bottom". Only meaningful while cover band is active.
         property string coverBandAlign: "middle"
 
         // Keep a margin between the cover and the library pane edges. Off runs the
-        // browser art flush; on restores the inset on all four sides. Album view
+        // browser cover flush; on restores the inset on all four sides. Album view
         // keeps the same right margin as karaoke either way. Only meaningful while
         // cover band is active.
         property bool coverPadding: false
 
         // Interface sizing. uiScale is a single multiplier over every derived size --
-        // rows, gap, fonts, icons and cover art -- so one slider rescales the
+        // rows, gap, fonts, icons and covers -- so one slider rescales the
         // whole player rather than only the lists.
         // The range runs 50% to 150%: far enough down to matter on a 4K screen,
         // far enough up to matter on a laptop.
@@ -391,7 +379,7 @@ Item {
         property real karaokeCoverOpacity: 0.2
         // How much of the karaoke view the background cover fills. Separate from
         // the side cover's size: a wash can be pulled in without shrinking the
-        // square artwork beside the words. 100 is the full-window wash.
+        // square cover beside the words. 100 is the full-window wash.
         property int karaokeBackgroundScale: 100
 
         // ---- shared lyric behaviour ----
@@ -498,9 +486,9 @@ Item {
                     "playingMarker", "adaptiveColors", "fetchCovers",
                     "keyboardStyle", "rowSpacing", "findPlace",
                     "findScale", "rowSeparators",
-                    "focusGlow", "paneHeadings", "paneSeparators", "borderWidth", "stripSeparator",
+                    "paneHeadings", "borderWidth", "stripSeparator",
                     "stripSeekEdge", "stripSeekerOnly", "progressInline", "quietTime", "coverBorder", "coverGlow", "coverPlaceholder",
-                    "coverBorderWidth", "coverRoundness", "albumCoverRound", "karaokeCoverRound",
+                    "coverBorderWidth", "coverRoundness",
                     "upNextCover", "upNextCoverSize",
                     "albumInfoParts",
                     "albumInfoPosition", "albumInfoSize",
@@ -922,9 +910,7 @@ Item {
     readonly property string findPlace: store.findPlace
     readonly property int findScale: store.findScale
     readonly property bool rowSeparators: store.rowSeparators
-    readonly property bool focusGlow: store.focusGlow
     readonly property bool paneHeadings: store.paneHeadings
-    readonly property bool paneSeparators: store.paneSeparators
     readonly property int borderWidth: store.borderWidth
     readonly property bool stripSeparator: store.stripSeparator
     readonly property bool stripSeekEdge: store.stripSeekEdge
@@ -957,8 +943,6 @@ Item {
     readonly property string trackNumberFormat: store.trackNumberFormat
     readonly property bool trackNumberMuted: store.trackNumberMuted
     readonly property int coverRoundness: store.coverRoundness
-    readonly property bool albumCoverRound: store.albumCoverRound
-    readonly property bool karaokeCoverRound: store.karaokeCoverRound
     readonly property int repeatMode: store.repeatMode
     readonly property int shuffleMode: store.shuffleMode
 
@@ -1140,7 +1124,7 @@ Item {
             key: "uiScale",
             section: "general",
             label: "UI scale",
-            hint: "Scales rows, spacing, fonts, icons and cover art together",
+            hint: "Scales rows, spacing, fonts, icons and covers together",
             options: [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5],
             format: function (v) { return (v * 100).toFixed(0) + "%" }
         },
@@ -1237,35 +1221,15 @@ Item {
             format: root.deltaText
         },
         {
-            key: "paneSeparators",
-            section: "library",
-            label: "Pane dividers",
-            hint: "Draw the rules between the list panes and the artwork pane",
-            options: [false, true],
-        },
-        {
             key: "borderWidth",
             section: "library",
             label: "Line width",
             hint: "Thickness of the pane dividers, heading underlines and the strip separator",
             // One width for the pane rules, heading underlines and the strip's
-            // hairline. The seeker edge uses its own thickness instead, so a
-            // separator hidden behind it no longer keeps this knob live.
+            // hairline. The pane dividers are always on, so this row always has
+            // something to size.
             options: [1, 2, 3, 4],
-            dependsOn: function () {
-                return store.paneSeparators || store.paneHeadings
-                    || (store.stripSeparator && !store.stripSeekEdge
-                        && !store.stripSeekerOnly)
-            },
-            after: "paneSeparators",
             format: function (v) { return v + " px" }
-        },
-        {
-            key: "focusGlow",
-            section: "library",
-            label: "Dim unfocused",
-            hint: "Fade the two unfocused panes so the active one stands out",
-            options: [false, true]
         },
         {
             key: "trackNumberFormat",
@@ -1292,6 +1256,87 @@ Item {
             options: [false, true]
         },
 
+        // The library's cover arrangement closes the tab: whether it gets its
+        // own pane, where that pane sits, its padding and the floating cover's
+        // size. Album view and karaoke size their framed covers under their own
+        // tabs, so these rows are the browser's alone.
+        //
+        // The mode row leads, with its dependents grouped under it: the card
+        // sits each one directly beneath the row it waits on, so the mode reads
+        // as the head of its own little block.
+        {
+            key: "coverBandMode",
+            section: "library",
+            label: "Cover pane",
+            hint: "Give the cover its own pane on the right, or let it follow window size",
+            options: ["off", "on", "auto"],
+            set: function (v) {
+                store.coverBandMode = v
+                // Pinning the placement moves the cover size to match it: the
+                // pane wants to be full, the floating cover small. Auto reads the
+                // size from the window instead, so it leaves the stored value
+                // alone rather than writing a number auto will ignore.
+                //
+                // No save here: every caller of set already persists (cycle for a
+                // keypress, reset for the reset key, the slider's own pick), so a
+                // save in here would only restart the same debounce. The write it
+                // does is a second property on the same store, which the caller's
+                // save then covers along with this one.
+                if (v === "on") store.coverScale = 100
+                else if (v === "off") store.coverScale = 30
+            }
+        },
+        {
+            key: "coverBandAlign",
+            section: "library",
+            label: "Cover position",
+            hint: "Where the cover sits vertically in its pane",
+            options: ["bottom", "middle", "top"],
+            dependsOn: function () { return store.coverBandMode !== "off" },
+            after: "coverBandMode"
+        },
+        {
+            key: "coverPadding",
+            section: "library",
+            label: "Cover padding",
+            hint: "Margin between the cover and the library pane edges; off runs it flush",
+            options: [false, true],
+            dependsOn: function () { return store.coverBandMode !== "off" },
+            after: "coverBandMode"
+        },
+        {
+            key: "coverScale",
+            section: "library",
+            label: "Cover size",
+            hint: "Height of the cover as a share of the space above the now-playing bar; 100% fills it top to bottom",
+            // Even ten-step rungs, low to high, so a nudge moves the cover the
+            // same amount wherever the knob is.
+            options: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+            // The floating placement's resting size; the pane's 100% is applied by
+            // the cover-pane toggle above. This is what reset() lands on. Both
+            // pinned placements offer the slider: a pane can be smaller than full
+            // height just as a floating cover can grow. Under "auto" the window
+            // picks the size that goes with its chosen placement, but the
+            // cover-size keys can still pin it (the key handler does that) so the
+            // row stays usable when the mode is not auto.
+            dependsOn: function () { return store.coverBandMode !== "auto" },
+            after: "coverBandMode",
+            format: function (v) { return v + "%" }
+        },
+        {
+            key: "coverBandMinPct",
+            section: "library",
+            label: "Pane above",
+            hint: "Show the pane while the window is at least this share of the screen's width; smaller than that the cover floats instead",
+            // The size floor the panel measures the window against, as a share of
+            // the screen it is on. 100% keeps the pane only while the window fills
+            // the screen; lower it to admit smaller windows. Five-step rungs so a
+            // nudge is visible without walking a long ramp.
+            options: [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100],
+            dependsOn: function () { return store.coverBandMode === "auto" },
+            after: "coverBandMode",
+            format: function (v) { return v + "%" }
+        },
         // ---- Now playing ----
         // The bar that stays on screen in every view: how its top edge is drawn,
         // how its progress and clock read, how tall its seeker is, and how big
@@ -1399,24 +1444,24 @@ Item {
             options: [-4, -3, -2, -1, 0, 1, 2, 3, 4],
             format: root.deltaText
         },
-        // ---- Cover art ----
+        // ---- Cover ----
         //
-        // Every entry in this section carries section: "artwork". That is what
-        // the card gathers into its own Artwork tab: how the cover looks and sits.
-        // Where it comes from, and whether it colours the panel, are player-wide
-        // choices and live under General.
+        // Every entry in this section carries section: "cover". That is what
+        // the card gathers into its own Cover tab: how the cover looks wherever
+        // it is drawn. Where it comes from, and whether it colours the panel,
+        // are player-wide choices and live under General.
         {
             key: "coverBorder",
-            section: "artwork",
+            section: "cover",
             label: "Cover border",
-            hint: "Ring around the cover art, separate from the pane rules",
+            hint: "Ring around the cover, separate from the pane rules",
             options: [false, true],
         },
         {
             key: "coverBorderWidth",
-            section: "artwork",
+            section: "cover",
             label: "Cover border width",
-            hint: "Thickness of the ring around the cover art",
+            hint: "Thickness of the ring around the cover",
             options: [1, 2, 3, 4, 6, 8],
             dependsOn: function () { return store.coverBorder },
             after: "coverBorder",
@@ -1424,22 +1469,22 @@ Item {
         },
         {
             key: "coverRoundness",
-            section: "artwork",
-            label: "Artwork rounding",
-            hint: "Corner radius of the cover art; zero draws square corners, and the border ring follows the same radius",
+            section: "cover",
+            label: "Cover rounding",
+            hint: "Corner radius for the floating library cover, album view and karaoke; the library cover pane and karaoke background stay square",
             options: [0, 2, 4, 6, 8, 10, 12, 16, 20, 24],
             format: function (v) { return v === 0 ? "square" : v + " px" }
         },
         {
             key: "coverGlow",
-            section: "artwork",
+            section: "cover",
             label: "Cover glow",
             hint: "Soft shadow and a tint from the cover around the album view and karaoke cover; off leaves it flat",
             options: [false, true],
         },
         {
             key: "coverTransition",
-            section: "artwork",
+            section: "cover",
             label: "Cover fade",
             hint: "Fade the new album cover in over the old one; instant is a plain swap",
             options: [0, 100, 200, 300, 400, 500, 600],
@@ -1447,96 +1492,18 @@ Item {
         },
         {
             key: "coverPlaceholder",
-            section: "artwork",
-            label: "Placeholder art",
-            hint: "Show a CD when the album has no artwork, or leave the space empty",
+            section: "cover",
+            label: "Placeholder cover",
+            hint: "Show a CD when the album has no cover, or leave the space empty",
             options: [false, true],
         },
         {
             key: "coverDecodeSize",
-            section: "artwork",
+            section: "cover",
             label: "Cover decode size",
-            hint: "Maximum resolution to decode embedded art at",
+            hint: "Maximum resolution to decode embedded covers at",
             options: ["medium", "large", "full"],
         },
-        // The pane settings sit together, the mode row first, with its dependents
-        // grouped under it: the card sits each one directly beneath the row it
-        // waits on, so the mode reads as the head of its own little block.
-        {
-            key: "coverBandMode",
-            section: "artwork",
-            label: "Cover pane",
-            hint: "Give the album art its own pane on the right, or let it follow window size",
-            options: ["off", "on", "auto"],
-            set: function (v) {
-                store.coverBandMode = v
-                // Pinning the placement moves the artwork size to match it: the
-                // pane wants to be full, the floating cover small. Auto reads the
-                // size from the window instead, so it leaves the stored value
-                // alone rather than writing a number auto will ignore.
-                //
-                // No save here: every caller of set already persists (cycle for a
-                // keypress, reset for the reset key, the slider's own pick), so a
-                // save in here would only restart the same debounce. The write it
-                // does is a second property on the same store, which the caller's
-                // save then covers along with this one.
-                if (v === "on") store.coverScale = 100
-                else if (v === "off") store.coverScale = 30
-            }
-        },
-        {
-            key: "coverBandAlign",
-            section: "artwork",
-            label: "Cover position",
-            hint: "Where the cover sits vertically in the artwork pane",
-            options: ["bottom", "middle", "top"],
-            dependsOn: function () { return store.coverBandMode !== "off" },
-            after: "coverBandMode"
-        },
-        {
-            key: "coverPadding",
-            section: "artwork",
-            label: "Cover padding",
-            hint: "Margin between the cover and the library pane edges; off runs it flush",
-            options: [false, true],
-            dependsOn: function () { return store.coverBandMode !== "off" },
-            after: "coverBandMode"
-        },
-        {
-            key: "coverScale",
-            section: "artwork",
-            label: "Cover size",
-            hint: "Height of the artwork as a share of the space above the now-playing bar; 100% fills it top to bottom",
-            // Even ten-step rungs, low to high, so a nudge moves the cover the
-            // same amount wherever the knob is.
-            options: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
-            // The floating placement's resting size; the pane's 100% is applied by
-            // the artwork-pane toggle above. This is what reset() lands on. It is
-            // only editable while the pane is pinned off, where the floating cover
-            // is the arrangement and its size is genuinely the user's to set: under
-            // "auto" the window picks the placement and the size that goes with it,
-            // and pinned "on" the pane's own full height is what the toggle above
-            // just wrote into this value, so offering the slider there would be
-            // offering to undo the choice that was just made.
-            dependsOn: function () { return store.coverBandMode === "off" },
-            after: "coverBandMode",
-            format: function (v) { return v + "%" }
-        },
-        {
-            key: "coverBandMinPct",
-            section: "artwork",
-            label: "Pane above",
-            hint: "Show the pane while the window is at least this share of the screen's width; smaller than that the cover floats instead",
-            // The size floor the panel measures the window against, as a share of
-            // the screen it is on. 100% keeps the pane only while the window fills
-            // the screen; lower it to admit smaller windows. Five-step rungs so a
-            // nudge is visible without walking a long ramp.
-            options: [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100],
-            dependsOn: function () { return store.coverBandMode === "auto" },
-            after: "coverBandMode",
-            format: function (v) { return v + "%" }
-        },
-
         // ---- Album view ----
         //
         // The now-playing surface's own choices: which heading says what and how
@@ -1614,7 +1581,7 @@ Item {
             key: "upNextCover",
             section: "album",
             label: "Up next cover",
-            hint: "Preview the next album's art in the corner above the now-playing bar",
+            hint: "Preview the next album's cover in the corner above the now-playing bar",
             options: [false, true],
         },
         {
@@ -1640,16 +1607,9 @@ Item {
             key: "albumCoverScale",
             section: "album",
             label: "Cover size",
-            hint: "Size of the artwork in album view, as a share of its natural fit; 100% is that fit, 50% the smallest, and larger values grow into the room the titles can spare",
+            hint: "Size of the cover in album view, as a share of its natural fit; 100% is that fit, 50% the smallest, and larger values grow into the room the titles can spare",
             options: [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150],
             format: function (v) { return v + "%" }
-        },
-        {
-            key: "albumCoverRound",
-            section: "album",
-            label: "Rounded cover",
-            hint: "Give album view's cover a fuller 20px corner radius instead of the global Artwork rounding",
-            options: [false, true],
         },
 
         // ---- Karaoke view ----
@@ -1783,15 +1743,6 @@ Item {
             format: function (v) { return v + "%" }
         },
         {
-            key: "karaokeCoverRound",
-            section: "karaoke",
-            label: "Rounded cover",
-            hint: "Give karaoke's side cover a fuller 20px corner radius instead of the global Artwork rounding; a background cover stays square",
-            options: [false, true],
-            dependsOn: function () { return store.karaokeCover === "side" },
-            after: "karaokeCover"
-        },
-        {
             key: "karaokeBackgroundScale",
             section: "karaoke",
             label: "Background cover size",
@@ -1817,7 +1768,7 @@ Item {
     // pair of closures: store is a plain typed QtObject and both saveNow() and
     // applyStored() already reach it dynamically, so a per-entry getter would be
     // a second way to say the same thing. An entry may still override either
-    // side, which is how coverBandMode also moves the artwork size when it is
+    // side, which is how coverBandMode also moves the cover size when it is
     // pinned.
     function valueFor(entry) {
         return entry.get ? entry.get() : store[entry.key]
@@ -2032,14 +1983,14 @@ Item {
 
     // The sections the card draws, in tab order, each a name and the tag its
     // entries carry. A section is one topic -- the player-wide choices, the
-    // now-playing strip, the cover art, the three-pane library browser, album
+    // now-playing strip, the cover, the three-pane library browser, album
     // view and the words' own karaoke surface, which also carries the behaviour
     // both word surfaces share -- rather than one kind of control, so a slider
     // and a switch sit together wherever their subject says they should.
     readonly property var sections: [
         { tag: "general", name: "General" },
         { tag: "nowPlaying", name: "Now playing" },
-        { tag: "artwork", name: "Artwork" },
+        { tag: "cover", name: "Cover" },
         { tag: "library", name: "Library view" },
         { tag: "album", name: "Album view" },
         { tag: "karaoke", name: "Karaoke view" }

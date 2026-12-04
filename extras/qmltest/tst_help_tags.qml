@@ -54,6 +54,8 @@ Item {
             // The lyric keys ride with Karaoke view now; there is no Lyrics chip.
             compare(tags.length, 6)
             compare(tags[0], "general")
+            compare(tags[2], "cover")
+            compare(help.tags[3].name, "Cover")
             compare(tags[tags.length - 1], "karaoke")
             compare(tags.indexOf("lyrics"), -1)
         }

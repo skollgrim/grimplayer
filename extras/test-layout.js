@@ -90,6 +90,29 @@ check("albumCoverSize: above 100 grows but keeps the companion room", () => {
     assert.equal(Layout.albumCoverSize(1184, 1558, 40, 10, 200, 1, 110), 781)
 })
 
+check("featureCoverSlotSize: shrinking keeps the natural slot", () => {
+    // The companion column and the art's centre hold still below 100%, so the
+    // slot stays at the natural fit while the cover shrinks inside it.
+    assert.equal(Layout.featureCoverSlotSize(1200, 700, 40, 10, 200, 1, 100), 620)
+    assert.equal(Layout.featureCoverSlotSize(1200, 700, 40, 10, 200, 1, 50), 620)
+    assert.equal(Layout.featureCoverSlotSize(1200, 700, 40, 10, 200, 1, 5), 620)
+})
+
+check("featureCoverSlotSize: growing past 100 takes the spare room", () => {
+    // Above the natural fit the slot follows the cover, as it always did.
+    assert.equal(Layout.featureCoverSlotSize(1184, 1558, 40, 10, 200, 1, 110), 781)
+    // Where the height already binds, an oversize cover still lands on the fit.
+    assert.equal(Layout.featureCoverSlotSize(1200, 700, 40, 10, 200, 1, 150), 620)
+})
+
+check("featureCoverX: the art's centre stays in the slot", () => {
+    // At 100% the cover still runs flush to the reading margin.
+    assert.equal(Layout.featureCoverX(1200, 620, 620, 40), 540)
+    // Half size moves both edges in by the same quarter-slot.
+    assert.equal(Layout.featureCoverX(1200, 620, 310, 40), 695)
+    assert.equal(695 + 310 / 2, 1200 - 40 - 620 / 2)
+})
+
 // ---- the pane's square ----
 
 const pane = (over) => Object.assign({

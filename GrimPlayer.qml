@@ -641,15 +641,14 @@ Item {
     // cap left tall, large displays short by the difference between the pane's
     // height and 60% of the window's width.
     //
-    // Thickness of the rule on the artwork pane's inner edge, shared with the pane
-    // row so the two never drift. Zero when the column separators are off.
-    // Otherwise it is always drawn: with no margin the cover sits over it and
-    // hides the stretch it spans, leaving the rule visible only above and below
-    // the art; with a margin the cover is held clear of it and the rule runs its
-    // full height. Declared here because the cover's cap reserves this strip.
-    readonly property int coverPaneRule: prefs.paneSeparators
-        ? Math.max(1, Math.round(prefs.borderWidth * prefs.uiScale))
-        : 0
+    // Thickness of the rule on the cover pane's inner edge, shared with the pane
+    // row so the two never drift. It is always drawn: with no margin the cover
+    // sits over it and hides the stretch it spans, leaving the rule visible only
+    // above and below the cover; with a margin the cover is held clear of it and
+    // the rule runs its full height. Declared here because the cover's cap
+    // reserves this strip.
+    readonly property int coverPaneRule:
+        Math.max(1, Math.round(prefs.borderWidth * prefs.uiScale))
     //
     // Album view borrows this pane even when the browser folds the cover back to
     // a floating corner. It now shares karaoke's feature fit -- same margin, same
@@ -660,14 +659,21 @@ Item {
         window.width, root.paneHeight, root.karaokeMargin,
         root.karaokeCoverGap, root.karaokeMinTextWidth,
         prefs.uiScale, prefs.albumCoverScale)
-    // Album view and karaoke frame their cover large enough to carry a fuller
-    // radius; each has its own switch, and off follows the global Artwork
-    // rounding. Karaoke's background is a wash, so it stays square either way.
-    readonly property int featureCoverRoundness: 20
+    // The width album view keeps for the cover. It is the natural fit below
+    // 100%, so shrinking the art leaves the titles where they are and moves only
+    // the art's edges; above 100% it follows the larger cover into the room the
+    // titles can spare.
+    readonly property int albumCoverSlot: LayoutMath.featureCoverSlotSize(
+        window.width, root.paneHeight, root.karaokeMargin,
+        root.karaokeCoverGap, root.karaokeMinTextWidth,
+        prefs.uiScale, prefs.albumCoverScale)
+    // One radius for every framed cover: the library's floating corner cover,
+    // album view and karaoke's side cover. The library's full cover pane stays
+    // square, as does karaoke's background wash -- both are surfaces rather than
+    // objects sitting on one.
     readonly property int coverRoundnessForView: root.karaokeCoverBackground ? 0
-        : ((root.albumView && prefs.albumCoverRound)
-            || (root.karaokeView && prefs.karaokeCoverRound))
-            ? root.featureCoverRoundness : prefs.coverRoundness
+        : (root.albumView || root.karaokeView) ? prefs.coverRoundness
+        : (root.coverBand ? 0 : prefs.coverRoundness)
     readonly property bool coverPaneShown: root.coverBand || root.albumView
     readonly property int paneCoverSize: LayoutMath.paneCoverSize({
         shown: root.coverPaneShown,
@@ -689,7 +695,9 @@ Item {
     readonly property int coverPaneWidth: LayoutMath.coverPaneWidth({
         shown: root.coverPaneShown,
         albumView: root.albumView,
-        paneCoverSize: root.paneCoverSize,
+        // Album view reserves the cover's own slot, not the art's current size,
+        // so the titles and words beside it do not move when the art shrinks.
+        paneCoverSize: root.albumView ? root.albumCoverSlot : root.paneCoverSize,
         coverPad: root.coverPad,
         padded: prefs.coverPadding,
         rule: root.coverPaneRule,
@@ -729,6 +737,12 @@ Item {
         window.width, root.paneHeight, root.karaokeMargin,
         root.karaokeCoverGap, root.karaokeMinTextWidth, prefs.uiScale,
         prefs.karaokeCoverScale)
+    // The column karaoke reserves for its side cover, for the same reason album
+    // view does: the words keep their centring while the art changes size.
+    readonly property int karaokeCoverSlot: LayoutMath.featureCoverSlotSize(
+        window.width, root.paneHeight, root.karaokeMargin,
+        root.karaokeCoverGap, root.karaokeMinTextWidth, prefs.uiScale,
+        prefs.karaokeCoverScale)
     // The background cover is a centred wash with its own size setting; scaling
     // it keeps the wash centred instead of pinning it top-left, and leaves the
     // side cover's size alone.
@@ -760,7 +774,7 @@ Item {
     // margin so the lyrics centre in the room left over, which is what moves
     // them left rather than letting the art sit on top of a line.
     readonly property int karaokeTextRightInset: root.karaokeCoverSide
-        ? root.karaokeCoverSize + root.karaokeCoverGap : 0
+        ? root.karaokeCoverSlot + root.karaokeCoverGap : 0
 
     // When the seeker is the strip's edge, this is the space it claims: its own
     // slot plus a little air. The strip grows by exactly this much and the
@@ -791,9 +805,9 @@ Item {
                 prefs.uiScale, prefs.stripSeekEdge, root.stripTopPad))
         : 0
     // The separator is a quiet hairline in the shared rule colour and width. It
-    // has its own switch, so it cannot borrow coverPaneRule's tie to paneSeparators,
-    // and it stands down when the seeker itself is the boundary or the whole strip
-    // has been reduced to one.
+    // has its own switch, so it cannot borrow coverPaneRule, and it stands down
+    // when the seeker itself is the boundary or the whole strip has been reduced
+    // to one.
     readonly property int stripRule: prefs.stripSeparator && !prefs.stripSeekEdge
         && !prefs.stripSeekerOnly
         ? Math.max(1, Math.round(prefs.borderWidth * prefs.uiScale))
@@ -2815,8 +2829,9 @@ Item {
             keepCoverWhileHidden: true
             // A background cover is a wash, not a framed picture: no ring, no
             // rounded corners, and the opacity setting decides how much of it
-            // shows through the text. Framed placements follow their own rounding
-            // switch (see coverRoundnessForView).
+            // shows through the text. Framed placements share one radius; the
+            // library's cover pane is the square exception (see
+            // coverRoundnessForView).
             coverBorder: prefs.coverBorder && !root.karaokeCoverBackground
             coverBorderWidth: prefs.coverBorderWidth
             // A background cover is a wash, not a framed picture: no ring, no
@@ -2846,15 +2861,20 @@ Item {
             // it is on. Album view keeps readingMargin instead, matching karaoke;
             // the floating cover keeps its own gutter. The pane is sized to
             // include the margin, so the rule stays hidden behind the art on the
-            // inner side. A karaoke side cover sits in the right column, centred;
-            // the background cover is centred by its box and pushed behind the lyrics
-            // with a negative z.
+            // inner side. Album view and karaoke centre the art in their fixed
+            // slot, so a smaller cover shrinks around its own middle; karaoke's
+            // background cover is centred by its box and pushed behind the
+            // lyrics with a negative z.
             x: root.karaokeCoverBackground ? root.karaokeBackgroundBox.x
                 : (root.karaokeCoverSide
-                    ? parent.width - root.karaokeMargin - width
-                    : (root.coverPaneShown
-                        ? parent.width - root.coverEdgeGap - width
-                        : parent.width - width - root.floatGutter))
+                    ? LayoutMath.featureCoverX(parent.width, root.karaokeCoverSlot,
+                        width, root.karaokeMargin)
+                    : (root.albumView
+                        ? LayoutMath.featureCoverX(parent.width, root.albumCoverSlot,
+                            width, root.coverEdgeGap)
+                        : (root.coverPaneShown
+                            ? parent.width - root.coverEdgeGap - width
+                            : parent.width - width - root.floatGutter)))
             y: root.karaokeCoverBackground ? root.karaokeBackgroundBox.y
                 : (root.karaokeCoverSide
                     ? Math.round((root.paneHeight - height) / 2)
@@ -3156,13 +3176,25 @@ Item {
                 // The tag editor is the exception -- it disables this catcher and
                 // reads its own keys. Plain ? opens the reference, and is left to
                 // the branches below so it can also close a screen.
-                var sizeUp = event.key === Qt.Key_Equal || event.key === Qt.Key_Plus
-                var sizeDown = event.key === Qt.Key_Minus || event.key === Qt.Key_Underscore
+                // The plus key differs by layout: US puts + on Shift+=, while
+                // Norwegian has an unshifted + key and Shift turns it into ?.
+                // Read the produced character as well as the key code, so the
+                // cover-size chord reaches the plus on either layout. The same
+                // split keeps Alt+= as the text-size key where = needs Shift.
+                var sizeUp = event.key === Qt.Key_Equal
+                    && event.text !== "+" && event.text !== "?"
+                var sizeDown = event.key === Qt.Key_Minus && event.text !== "_"
+                var coverUp = event.key === Qt.Key_Plus || event.key === Qt.Key_Question
+                    || event.text === "+" || event.text === "?"
+                // Shift + minus is always the cover chord, so it still works if
+                // a layout reports the unshifted "-" rather than "_" for it.
+                var coverDown = event.key === Qt.Key_Underscore || event.text === "_"
+                    || (shift && event.key === Qt.Key_Minus)
                 if (alt && (event.key === Qt.Key_S || event.key === Qt.Key_T
                             || event.key === Qt.Key_K || event.key === Qt.Key_A
                             || event.key === Qt.Key_C || event.key === Qt.Key_O
                             || event.key === Qt.Key_P
-                            || sizeUp || sizeDown)) {
+                            || sizeUp || sizeDown || coverUp || coverDown)) {
                     if (event.key === Qt.Key_S) {
                         root.toggleSettings()
                     } else if (event.key === Qt.Key_T) {
@@ -3182,15 +3214,14 @@ Item {
                         // footer, Alt+Shift+P leaves just the seeker.
                         if (shift) root.toggleSeekerOnly()
                         else root.toggleNowPlayingBar()
+                    } else if (coverUp) {
+                        root.cycleCoverSize(1)
+                    } else if (coverDown) {
+                        root.cycleCoverSize(-1)
                     } else if (sizeUp) {
-                        // Shift turns the same key from text size into cover
-                        // size; the two axes otherwise share a key and a nudge
-                        // would be ambiguous.
-                        if (shift) root.cycleCoverSize(1)
-                        else root.cycleTextSize(1)
+                        root.cycleTextSize(1)
                     } else if (sizeDown) {
-                        if (shift) root.cycleCoverSize(-1)
-                        else root.cycleTextSize(-1)
+                        root.cycleTextSize(-1)
                     }
                     event.accepted = true
                     return
@@ -3768,6 +3799,18 @@ Item {
             var k = root.stepSettingClamped("karaokeCoverScale", delta)
             if (k) root.showTransportNotice("Cover size: " + root.settingText(k))
             return
+        }
+        // Auto picks both the placement and the size that goes with it, so there
+        // is nothing for a size key to move until it takes control. Pin the
+        // placement the window actually chose and seed the size with what is on
+        // screen, so the first nudge starts from the visible cover rather than
+        // jumping to a stored number from some other placement. Assign the mode
+        // directly: cycling its row would run the toggle's setter, which writes
+        // its own resting size and would undo the seed.
+        if (prefs.coverBandMode === "auto") {
+            prefs.coverBandMode = root.coverBand ? "on" : "off"
+            prefs.coverScale = root.coverBand ? 100 : 30
+            prefs.saveSoon()
         }
         var e = root.stepSettingClamped("coverScale", delta)
         if (e) {

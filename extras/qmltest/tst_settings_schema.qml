@@ -152,9 +152,9 @@ TestCase {
     // Album view. The words all share the Karaoke view tab now, the behaviour
     // included, so there is no separate Lyrics tab to fall between.
     function test_tabs_group_settings_by_subject() {
-        var order = ["general", "nowPlaying", "artwork",
+        var order = ["general", "nowPlaying", "cover",
             "library", "album", "karaoke"]
-        var names = ["General", "Now playing", "Artwork", "Library view",
+        var names = ["General", "Now playing", "Cover", "Library view",
             "Album view", "Karaoke view"]
         compare(config.sections.length, order.length)
         for (var s = 0; s < order.length; s++) {
@@ -173,9 +173,11 @@ TestCase {
             iconSize: "nowPlaying", fontTitle: "nowPlaying",
             fontBody: "nowPlaying", stripSeparator: "nowPlaying", stripSeekEdge: "nowPlaying",
             stripSeekerOnly: "nowPlaying", progressInline: "nowPlaying", quietTime: "nowPlaying",
-            coverRoundness: "artwork",
-            coverGlow: "artwork",
-            albumCoverRound: "album", karaokeCoverRound: "karaoke",
+            coverRoundness: "cover",
+            coverGlow: "cover",
+            coverBandMode: "library", coverBandAlign: "library",
+            coverPadding: "library", coverScale: "library",
+            coverBandMinPct: "library",
             albumCoverScale: "album", karaokeCoverScale: "karaoke",
             fontCaption: "album",
             albumInfoParts: "album",
@@ -355,21 +357,17 @@ TestCase {
         compare(config.progressInline, false)
     }
 
-    // Line width still has a job with the pane rules off when the strip separator
-    // is on; the seeker edge uses its own thickness instead of this width.
-    function test_line_width_stays_live_for_the_strip_separator() {
+    // The pane dividers are always drawn, so line width always has something to
+    // size -- even when the heading rules and the strip hairline are both off.
+    function test_line_width_is_always_live() {
         var e = entryFor("borderWidth")
-        config.applyStored({ paneSeparators: false, paneHeadings: false,
-            stripSeparator: true, stripSeekEdge: false, stripSeekerOnly: false })
-        verify(config.isActive(e))
+        config.applyStored({ paneHeadings: false, stripSeparator: false,
+            stripSeekEdge: false, stripSeekerOnly: false })
+        verify(config.isActive(e), "the pane dividers always use the width")
         config.applyStored({ stripSeekEdge: true })
-        verify(!config.isActive(e), "the seeker edge replaces the hairline")
-        config.applyStored({ stripSeekEdge: false, stripSeekerOnly: false })
         verify(config.isActive(e))
         config.applyStored({ stripSeekerOnly: true })
-        verify(!config.isActive(e), "the pure seeker also replaces the hairline")
-        config.applyStored({ stripSeekerOnly: false, stripSeparator: false })
-        verify(!config.isActive(e))
+        verify(config.isActive(e))
     }
 
     function test_reset_restores_the_captured_defaults() {
@@ -468,14 +466,15 @@ TestCase {
     function test_row_movement_skips_greyed_rows() {
         var mode = entryFor("coverBandMode")
         var align = entryFor("coverBandAlign")
+        var tab = config.tabOf(config.visibleEntries.indexOf(align))
         var row = config.rowOf(config.visibleEntries.indexOf(align))
         config.assign(mode, "off")
-        var next = config.activeIndexNear(2, row, 1)
-        var prev = config.activeIndexNear(2, row, -1)
+        var next = config.activeIndexNear(tab, row, 1)
+        var prev = config.activeIndexNear(tab, row, -1)
         verify(next >= 0 && config.isActive(config.visibleEntries[next]))
         verify(prev >= 0 && config.isActive(config.visibleEntries[prev]))
         config.assign(mode, "auto")
-        compare(config.activeIndexNear(2,
+        compare(config.activeIndexNear(tab,
             config.rowOf(config.visibleEntries.indexOf(mode)), 1),
             config.visibleEntries.indexOf(align))
     }
@@ -485,26 +484,40 @@ TestCase {
     function test_crossing_tabs_skips_inactive_rows() {
         var mode = entryFor("coverBandMode")
         var align = entryFor("coverBandAlign")
+        var tab = config.tabOf(config.visibleEntries.indexOf(align))
         var row = config.rowOf(config.visibleEntries.indexOf(align))
         config.assign(mode, "off")
         verify(!config.isActive(align))
-        var target = config.activeIndexAt(2, row)
-        verify(target >= 0, "the artwork tab should still have a live row")
+        var target = config.activeIndexAt(tab, row)
+        verify(target >= 0, "the library tab should still have a live row")
         verify(config.isActive(config.visibleEntries[target]),
             "the caret landed on a greyed row")
         config.assign(mode, "auto")
-        compare(config.activeIndexAt(2, row), config.visibleEntries.indexOf(align))
+        compare(config.activeIndexAt(tab, row), config.visibleEntries.indexOf(align))
     }
 
     // The one row that moves a second property, and the reason assign() has an
-    // override: pinning the placement picks the artwork size that suits it.
-    function test_pinning_the_cover_moves_the_artwork_size() {
+    // override: pinning the placement picks the cover size that suits it.
+    function test_pinning_the_cover_moves_the_cover_size() {
         var mode = entryFor("coverBandMode")
         config.assign(mode, "on")
         compare(config.coverScale, 100)
         config.assign(mode, "off")
         compare(config.coverScale, 30)
         config.assign(mode, "auto")
+    }
+
+    // The size keys reach the cover in either pinned placement. Auto still owns
+    // the size until a key pins the mode, so the row itself is greyed there.
+    function test_the_library_cover_size_is_editable_in_both_pinned_placements() {
+        var mode = entryFor("coverBandMode")
+        var size = entryFor("coverScale")
+        config.assign(mode, "auto")
+        verify(!config.isActive(size))
+        config.assign(mode, "on")
+        verify(config.isActive(size))
+        config.assign(mode, "off")
+        verify(config.isActive(size))
     }
 
     function test_a_stored_file_is_validated_on_load() {
@@ -781,26 +794,22 @@ TestCase {
             "the style is gone rather than stored and ignored")
     }
 
-    // The two large framed covers start at the fuller radius and can fall back
-    // to the global artwork radius with their own switches.
-    function test_large_covers_start_at_the_fuller_radius() {
-        verify(entryFor("albumCoverRound") !== null,
-            "album view should have its own rounding switch")
-        verify(entryFor("karaokeCoverRound") !== null,
-            "karaoke should have its own rounding switch")
-        compare(config.albumCoverRound, true)
-        compare(config.karaokeCoverRound, true)
-        compare(config.codeDefaults.albumCoverRound, true)
-        compare(config.codeDefaults.karaokeCoverRound, true)
-        compare(entryFor("albumCoverRound").label, "Rounded cover")
-        compare(entryFor("karaokeCoverRound").label, "Rounded cover")
+    // Album view and karaoke used to override the global radius with a switch
+    // each. They now share the one Cover rounding row.
+    function test_album_and_karaoke_share_the_cover_rounding() {
+        compare(entryFor("albumCoverRound"), null,
+            "album view should no longer override the shared radius")
+        compare(entryFor("karaokeCoverRound"), null,
+            "karaoke should no longer override the shared radius")
+        compare(entryFor("coverRoundness").section, "cover")
+        compare(config.coverRoundness, config.codeDefaults.coverRoundness)
     }
 
-    // The artwork choices start from the smallest and least assertive end, so
+    // The cover choices start from the smallest and least assertive end, so
     // the first nudge in either direction is the gentlest one. Cover glow is a
     // separate visual switch from the ring: off is a flat frame, and the default
     // keeps the new grounded look.
-    function test_artwork_option_orders_and_cover_glow() {
+    function test_cover_option_orders_and_cover_glow() {
         var decode = entryFor("coverDecodeSize")
         var align = entryFor("coverBandAlign")
         var glow = entryFor("coverGlow")
@@ -819,8 +828,8 @@ TestCase {
         compare(config.coverGlow, true)
     }
 
-    // The library keeps its cover size under Artwork; the two larger framed
-    // covers now carry their own size rows in their own tabs.
+    // The library keeps its cover arrangement under Library view; the two larger
+    // framed covers now carry their own size rows in their own tabs.
     function test_large_covers_have_their_own_size_rows() {
         verify(entryFor("albumCoverScale") !== null,
             "album view should size its own cover")
@@ -836,15 +845,21 @@ TestCase {
         compare(karaoke.options[0], 50)
         compare(album.options[album.options.length - 1], 150)
         compare(karaoke.options[karaoke.options.length - 1], 110)
-        compare(entryFor("coverScale").section, "artwork",
-            "the library cover size stays under Artwork")
+        compare(entryFor("coverScale").section, "library",
+            "the library cover size stays under Library view")
+        compare(entryFor("coverPadding").section, "library",
+            "the library cover padding stays under Library view")
+        compare(entryFor("coverBandMode").section, "library",
+            "the library cover pane stays under Library view")
+        compare(entryFor("coverRoundness").section, "cover",
+            "the cover radius is shared by every view, so it stays under Cover")
     }
 
     // Corner rounding was a switch; it is a radius now. Square stays square,
     // round keeps the old 10px look, and an explicit radius still wins.
     function test_the_old_round_corners_switch_migrates_to_a_radius() {
         var e = entryFor("coverRoundness")
-        verify(e !== null, "the artwork rounding row should exist")
+        verify(e !== null, "the cover rounding row should exist")
         compare(e.options[0], 0)
         compare(e.options[e.options.length - 1], 24)
         config.reset()

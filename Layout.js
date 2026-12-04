@@ -72,6 +72,28 @@ function albumCoverSize(windowWidth, paneHeight, margin, gap, minCompanionWidth,
         minCompanionWidth, uiScale, scalePct)
 }
 
+// The width a feature view reserves beside the companion column. Below 100% it
+// is the cover's natural fit: shrinking the art then changes only the art, so
+// the titles or lyrics keep their width and the cover's centre stays put. Above
+// 100% the art has been let into the room the companion can spare, so the slot
+// grows with it and the layout moves exactly as it did before.
+function featureCoverSlotSize(windowWidth, paneHeight, margin, gap, minCompanionWidth, uiScale, scalePct) {
+    var natural = featureCoverSize(paneHeight, windowWidth, margin, gap,
+        minCompanionWidth, uiScale, 100)
+    var scaled = featureCoverSize(paneHeight, windowWidth, margin, gap,
+        minCompanionWidth, uiScale, scalePct)
+    return Math.max(natural, scaled)
+}
+
+// Centres a framed cover in that slot. The slot is measured from the right edge
+// of the reading frame, so its centre -- and the art's -- holds still while the
+// size changes.
+function featureCoverX(windowWidth, slotWidth, coverWidth, rightGap) {
+    var center = asNumber(windowWidth) - asNumber(rightGap)
+        - asNumber(slotWidth) / 2
+    return Math.round(center - asNumber(coverWidth) / 2)
+}
+
 // The right-hand margin of the artwork pane. It comes from the same padding
 // setting as the other edges: off is flush with the panel, on uses the same
 // inset as the top, bottom and inner edge. A fixed extra gutter made the cover
@@ -403,6 +425,8 @@ if (typeof module !== "undefined" && module.exports) {
         heroCover: heroCover,
         browserListMinWidth: browserListMinWidth,
         albumCoverSize: albumCoverSize,
+        featureCoverSlotSize: featureCoverSlotSize,
+        featureCoverX: featureCoverX,
         paneCoverRightGap: paneCoverRightGap,
         coverPaneEdgeGap: coverPaneEdgeGap,
         paneCoverSize: paneCoverSize,
