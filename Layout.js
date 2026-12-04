@@ -23,7 +23,7 @@ function centeredOffset(parentHeight, contentHeight) {
 
 // The share of the pane region the art takes. In auto mode the placement the
 // compositor chose picks the size; with the pane pinned on or off the stored
-// artwork-size setting is in charge.
+// cover-size setting is in charge.
 function coverScalePct(mode, band, scale) {
     return mode === "auto" ? (band ? 100 : 30) : asNumber(scale)
 }

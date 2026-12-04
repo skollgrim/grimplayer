@@ -106,7 +106,8 @@ Item {
                 { keys: "Alt + T", action: "Tag editor — edit the selection's tags and cover" },
                 { keys: "?", action: "This key reference" },
                 { keys: "Esc", action: "Close a screen" },
-                { keys: "Alt + =  /  -", action: "Text size for the view on screen" },
+                { keys: "Alt + =", action: "Text size up for the view on screen (Shift on Nordic layouts)" },
+                { keys: "Alt + -", action: "Text size down for the view on screen" },
                 { keys: "j   k", action: "Change row (Keyboard style: Vim)" },
                 { keys: "h   l", action: "Change pane (Keyboard style: Vim)" },
                 { keys: "g   G", action: "First / last row (Keyboard style: Vim)" },
@@ -127,16 +128,17 @@ Item {
                 { keys: "Shift + ← →", action: "Seek ∓ 5 s" },
                 { keys: "Alb  Art  Lib", action: "Shuffle pool: album, artist, whole library" },
                 { keys: "A   S", action: "Repeat: album, song" },
-                { keys: "Alt + P", action: "Now playing bar — toggle the footer; karaoke starts without it" },
-                { keys: "Alt + Shift + P", action: "Seeker only — reduce the bar to one seek bar" }
+                { keys: "Alt + P", action: "Now playing bar — toggle the footer; karaoke starts without it and toggles for that session only" },
+                { keys: "Alt + Shift + P", action: "Seeker only — reduce the bar to one seek bar; saved for next time" }
             ]
         },
         {
             tag: "cover",
             title: "Cover",
             rows: [
-                { keys: "Alt + C", action: "Cycle the cover for the current view" },
-                { keys: "Alt + Shift + +  /  -", action: "Cover size in the current view" }
+                { keys: "Alt + C", action: "Cycle cover: library pane off/on/auto; karaoke beside/background/hidden" },
+                { keys: "Alt + Shift + +", action: "Cover size up in the current view (? on Nordic layouts)" },
+                { keys: "Alt + Shift + -", action: "Cover size down in the current view (_ on Nordic layouts)" }
             ]
         },
         {
@@ -173,8 +175,8 @@ Item {
                 { keys: "PgUp  PgDn", action: "Scroll a page" },
                 { keys: "Home  End", action: "Top / bottom" },
                 { keys: "Click", action: "Seek to that line" },
-                { keys: "Alt + O", action: "Background cover opacity" },
-                { keys: "Alt + P", action: "Now playing bar — off by default in karaoke" }
+                { keys: "Alt + O", action: "Background cover opacity (when the cover is in the background)" },
+                { keys: "Alt + P", action: "Now playing bar — off by default in karaoke; toggles for that session only" }
             ]
         }
     ]

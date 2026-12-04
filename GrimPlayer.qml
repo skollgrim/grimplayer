@@ -22,6 +22,7 @@ import "Lyrics.js" as Lyrics
 import "Credits.js" as Credits
 import "Layout.js" as LayoutMath
 import "Paths.js" as Paths
+import "Shortcuts.js" as Shortcuts
 
 // The sibling components live beside this file, so the directory needs to be on
 // the import path: an implicit-directory import is not applied to files loaded
@@ -598,7 +599,7 @@ Item {
     // different sizes -- the pane is the point of its layout and opens full, the
     // floating cover is a corner accent and rests small -- so in auto mode the
     // placement the window chose picks the size rather than the stored value.
-    // Pinning the pane on or off leaves the artwork-size setting in charge, which
+    // Pinning the pane on or off leaves the cover-size setting in charge, which
     // is why the card still offers that slider there and hides it under auto.
     readonly property int coverScalePct: LayoutMath.coverScalePct(
         prefs.coverBandMode, root.coverBand, prefs.coverScale)
@@ -625,7 +626,7 @@ Item {
         readingMargin: root.readingMargin
     })
 
-    // The artwork size is a share of the pane region rather than a pixel count,
+    // The cover size is a share of the pane region rather than a pixel count,
     // so the art scales with the window: 100% is the full distance from the very
     // top of the player to the now-playing strip, and every smaller value is that
     // fraction of it. A share is what lets one setting mean "fill the pane" on
@@ -3172,24 +3173,17 @@ Item {
                 // the way it does for the size keys. Alt+C and Alt+O, and the
                 // size keys, act on the view that is showing: the cover's
                 // placement, the karaoke background's opacity, and the text or
-                // artwork size.
+                // cover size.
                 // The tag editor is the exception -- it disables this catcher and
                 // reads its own keys. Plain ? opens the reference, and is left to
                 // the branches below so it can also close a screen.
-                // The plus key differs by layout: US puts + on Shift+=, while
-                // Norwegian has an unshifted + key and Shift turns it into ?.
-                // Read the produced character as well as the key code, so the
-                // cover-size chord reaches the plus on either layout. The same
-                // split keeps Alt+= as the text-size key where = needs Shift.
-                var sizeUp = event.key === Qt.Key_Equal
-                    && event.text !== "+" && event.text !== "?"
-                var sizeDown = event.key === Qt.Key_Minus && event.text !== "_"
-                var coverUp = event.key === Qt.Key_Plus || event.key === Qt.Key_Question
-                    || event.text === "+" || event.text === "?"
-                // Shift + minus is always the cover chord, so it still works if
-                // a layout reports the unshifted "-" rather than "_" for it.
-                var coverDown = event.key === Qt.Key_Underscore || event.text === "_"
-                    || (shift && event.key === Qt.Key_Minus)
+                // Plus/minus chord detection lives in Shortcuts.js so this
+                // catcher and the settings card's text-editor forwarding cannot
+                // drift. The split is by produced glyph, not key code alone.
+                var sizeUp = Shortcuts.isTextSizeUp(shift, event.key, event.text)
+                var sizeDown = Shortcuts.isTextSizeDown(shift, event.key, event.text)
+                var coverUp = Shortcuts.isCoverSizeUp(shift, event.key, event.text)
+                var coverDown = Shortcuts.isCoverSizeDown(shift, event.key, event.text)
                 if (alt && (event.key === Qt.Key_S || event.key === Qt.Key_T
                             || event.key === Qt.Key_K || event.key === Qt.Key_A
                             || event.key === Qt.Key_C || event.key === Qt.Key_O
@@ -3715,13 +3709,21 @@ Item {
             // The three placements are obvious on screen; a readout only drew
             // attention to the cover while it was changing size.
             root.cycleSetting("karaokeCover", 1)
-        } else {
-            // The row's options run off, on, auto; stepping back from auto
-            // lands on on, so the key reads auto → on → off → auto rather than
-            // dropping the pane first.
-            var b = root.cycleSetting("coverBandMode", -1)
-            if (b) root.showTransportNotice("Cover pane: " + root.settingText(b))
+            return
         }
+        if (root.albumView) {
+            // Album view always frames the cover, so there is no placement for
+            // this key to cycle. Stepping the library's cover-pane mode here
+            // would change a setting for a view that is not on screen; say so
+            // instead of moving it behind the reader's back.
+            root.showTransportNotice("Cover placement: album view uses a fixed cover")
+            return
+        }
+        // The row's options run off, on, auto; stepping back from auto lands on
+        // on, so the key reads auto → on → off → auto rather than dropping the
+        // pane first.
+        var b = root.cycleSetting("coverBandMode", -1)
+        if (b) root.showTransportNotice("Cover pane: " + root.settingText(b))
     }
 
     // Alt+O: how much of the karaoke background cover shows through. Only the
@@ -3778,12 +3780,12 @@ Item {
         }
     }
 
-    // Alt+Shift++ / Alt+Shift+-: the artwork's size, applied to whichever view
-    // is showing. The browser reads coverScale; album view reads albumCoverScale
-    // and karaoke's square side cover karaokeCoverScale. A
-    // karaoke background is sized by its own row instead, so the key moves what
-    // is actually on screen. Like the font keys, these stop at the end of the
-    // ladder rather than jumping back to the smallest size.
+    // Alt+Shift++ / Alt+Shift+-: the cover size, applied to whichever view is
+    // showing. The browser reads coverScale; album view reads albumCoverScale;
+    // karaoke's side cover reads karaokeCoverScale; and a karaoke background
+    // reads karaokeBackgroundScale, because that is the cover actually on
+    // screen. Like the text keys, these stop at the end of the ladder rather
+    // than wrapping back to the smallest size.
     function cycleCoverSize(delta) {
         if (root.karaokeView && root.karaokeCoverBackground) {
             var b = root.stepSettingClamped("karaokeBackgroundScale", delta)
@@ -3796,21 +3798,21 @@ Item {
             return
         }
         if (root.karaokeView) {
+            if (!root.karaokeCoverVisible) {
+                root.showTransportNotice("Cover size: no cover showing in karaoke")
+                return
+            }
             var k = root.stepSettingClamped("karaokeCoverScale", delta)
             if (k) root.showTransportNotice("Cover size: " + root.settingText(k))
             return
         }
         // Auto picks both the placement and the size that goes with it, so there
         // is nothing for a size key to move until it takes control. Pin the
-        // placement the window actually chose and seed the size with what is on
-        // screen, so the first nudge starts from the visible cover rather than
-        // jumping to a stored number from some other placement. Assign the mode
-        // directly: cycling its row would run the toggle's setter, which writes
-        // its own resting size and would undo the seed.
+        // placement the window actually chose; the config seeds the size that
+        // belongs to it, and the nudge below steps from the visible cover
+        // rather than a stored number from the other placement.
         if (prefs.coverBandMode === "auto") {
-            prefs.coverBandMode = root.coverBand ? "on" : "off"
-            prefs.coverScale = root.coverBand ? 100 : 30
-            prefs.saveSoon()
+            prefs.pinCoverBand(root.coverBand)
         }
         var e = root.stepSettingClamped("coverScale", delta)
         if (e) {

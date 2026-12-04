@@ -507,6 +507,22 @@ TestCase {
         config.assign(mode, "auto")
     }
 
+    // The size keys pin auto to the placement on screen before stepping. Going
+    // through pinCoverBand() matters because the exposed mode property is
+    // read-only; writing it from the panel silently aborted the key.
+    function test_pinning_for_a_size_key_uses_the_visible_placement() {
+        config.assign(entryFor("coverBandMode"), "auto")
+        config.pinCoverBand(true)
+        compare(config.coverBandMode, "on")
+        compare(config.coverScale, 100)
+        config.stepClamped(entryFor("coverScale"), -1)
+        compare(config.coverScale, 90, "the key steps from the pinned size")
+        config.assign(entryFor("coverBandMode"), "auto")
+        config.pinCoverBand(false)
+        compare(config.coverBandMode, "off")
+        compare(config.coverScale, 30)
+    }
+
     // The size keys reach the cover in either pinned placement. Auto still owns
     // the size until a key pins the mode, so the row itself is greyed there.
     function test_the_library_cover_size_is_editable_in_both_pinned_placements() {

@@ -38,13 +38,13 @@ Item {
     // same way the player does when a cover is picked or the selection changes.
     property int coverTransition: 0
 
-    // Mirrors the panel's missing-cover lookup, so a selection with no art shows
+    // Mirrors the panel's missing-cover lookup, so a selection with no cover shows
     // the same fetched cover the player would, and honours the same off switch.
     property bool fetchCovers: true
 
-    // Mirrors the panel's artwork rounding, so the preview's corners match how
+    // Mirrors the panel's cover rounding, so the preview's corners match how
     // the cover is drawn in the player. Zero is a square preview.
-    property int coverRoundness: 10
+    property int coverRoundness: 20
 
     // The panel's colour tokens, injected. The editor is modal over the panel,
     // so it follows the same palette as everything behind it.
@@ -99,14 +99,14 @@ Item {
     // running when the selection changed answers with an older id and is ignored.
     property int commentRequest: 0
 
-    // ---- cover art ----
+    // ---- cover ----
     //
     // The cover is edited alongside the tags but not through them: it is stored in
     // the files themselves, embedded into each track (see GrimPlayerMpd.applyCover),
     // and no sidecar is written, so the album folder is left alone.
 
     // The selection's first song and its file, handed to the preview so it draws
-    // the art for this album rather than whatever is playing.
+    // the cover for this album rather than whatever is playing.
     property var previewSubject: null
 
     // What this open wants done to the cover: "" leaves it alone, "set" embeds
@@ -686,7 +686,7 @@ Item {
     // it was.
     function openBrowse() {
         if (root.busy) return
-        var args = ["zenity", "--file-selection", "--title=Choose cover art",
+        var args = ["zenity", "--file-selection", "--title=Choose cover",
                     "--file-filter=Images | *.jpg *.jpeg *.png *.webp *.gif *.bmp"]
         var folder = root.albumFolder()
         if (folder !== "") args.push("--filename=" + folder + "/")
@@ -1901,7 +1901,7 @@ Item {
                 Text {
                     Layout.preferredWidth: Math.round(130 * root.uiScale)
                     Layout.alignment: Qt.AlignVCenter
-                    text: "Cover art"
+                    text: "Cover"
                     color: root.coverFocused ? root.colForeground
                                              : root.colMuted
                     font.pixelSize: Math.round(root.themeFont.body * root.uiScale)

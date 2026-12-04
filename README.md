@@ -116,10 +116,10 @@ then a one-liner around whichever of the three you prefer.
 | `Alt` + `A` | Album view (toggle) |
 | `Alt` + `P` | Now playing bar (toggle; karaoke starts without it) |
 | `Alt` + `Shift` + `P` | Seeker only (toggle; the bar becomes one seek bar) |
-| `Alt` + `C` | Cycle the cover for the current view |
-| `Alt` + `O` | Karaoke background opacity |
-| `Alt` + `=` / `-` | Text size for the current view |
-| `Alt` + `Shift` + `+` / `-` | Cover size in the current view |
+| `Alt` + `C` | Cycle the cover pane (library) or karaoke cover placement |
+| `Alt` + `O` | Karaoke background opacity (when that cover is showing) |
+| `Alt` + `=` / `-` | Text size for the current view (`Shift` + `=` on Nordic layouts) |
+| `Alt` + `Shift` + `+` / `-` | Cover size in the current view (`?` / `_` on Nordic layouts) |
 | Right-click a row | Open the folder behind it, or its file selected in the file manager |
 | `?` | Key reference |
 

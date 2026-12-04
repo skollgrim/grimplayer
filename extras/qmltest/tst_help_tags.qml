@@ -121,13 +121,18 @@ Item {
         // sheet quietly stops being the place you look up a key.
         function test_every_alt_chord_is_listed() {
             var expected = ["Alt+S", "Alt+T", "Alt+K", "Alt+A", "Alt+C", "Alt+O",
-                "Alt+P", "Alt+Shift+P", "Alt+=", "Alt+Shift++"]
+                "Alt+P", "Alt+Shift+P", "Alt+=", "Alt+-", "Alt+Shift++",
+                "Alt+Shift+-"]
             var rows = allRows(help.sections)
             for (var e = 0; e < expected.length; e++) {
                 var found = false
                 for (var i = 0; i < rows.length; i++) {
-                    var keys = rows[i].keys.replace(/\s+/g, "")
-                    if (keys.indexOf(expected[e]) === 0) found = true
+                    // A row may list sibling chords together ("Alt+= / -"), so
+                    // match either the whole cell or a /-separated part.
+                    var parts = rows[i].keys.replace(/\s+/g, "").split("/")
+                    for (var p = 0; p < parts.length; p++) {
+                        if (parts[p].indexOf(expected[e]) === 0) found = true
+                    }
                 }
                 verify(found, expected[e] + " is not in the reference")
             }

@@ -98,7 +98,6 @@ Item {
     // of the row) so one control sets the whole rhythm. uiScale multiplies the
     // result, and the fonts below ride along with it.
     property bool rowSeparators: false
-    property bool focusGlow: true
 
     // Whether the pane draws its heading bar -- the name over an underline. Off,
     // the heading and its rule are dropped and the list runs to the very top of
@@ -159,10 +158,10 @@ Item {
     // sliced row.
     readonly property int viewportTrim: Math.max(0, viewport.height - root.viewportHeight)
 
-    // The focused pane holds full strength; the others pull back, but only when
-    // focusGlow is on. It is a gentle pull (0.62) so the other two panes still
-    // read as content rather than as disabled.
-    readonly property real rowOpacity: !focusGlow || active ? 1.0 : 0.62
+    // The focused pane holds full strength; the others pull back. It is a gentle
+    // pull (0.62) so the other two panes still read as content rather than as
+    // disabled.
+    readonly property real rowOpacity: active ? 1.0 : 0.62
 
     Rectangle {
         anchors.fill: parent

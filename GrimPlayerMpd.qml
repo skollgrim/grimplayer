@@ -1232,7 +1232,7 @@ Item {
         }
     }
 
-    // ---- cover art ----
+    // ---- cover ----
     //
     // A cover lives in the files. Setting one embeds the image into every track
     // and leaves the album folder untouched; clearing strips the embedded picture
@@ -1326,7 +1326,7 @@ Item {
     // to it before extracting again, so a cover changed here would otherwise keep
     // showing the picture the file had before. Dropping the cache is what makes the
     // probe look again. Both derived files go: the extraction and the store
-    // download, each a stale claim about artwork the edit has just replaced.
+    // download, each a stale claim about a cover the edit has just replaced.
     function clearCachedCoverCommand(dir) {
         return ["rm", "-f", root.cachedCover(dir), root.onlineCover(dir)]
     }

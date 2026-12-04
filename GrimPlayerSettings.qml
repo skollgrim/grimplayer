@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 // The settings card, modal over the browser.
 //
-// The settings are cut into tabs by topic: General, Now playing, Artwork,
+// The settings are cut into tabs by topic: General, Now playing, Cover,
 // Library view, Album view and Karaoke view. A tab is one subject
 // rather than one kind of control, so a slider and a switch sit together where
 // their subject says they should, and a setting is always in the same place every
@@ -37,6 +37,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import "Shortcuts.js" as Shortcuts
 
 Item {
     id: root
@@ -123,6 +124,7 @@ Item {
     function forwardKey(event) {
         var alt = (event.modifiers & Qt.AltModifier) !== 0
         var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+        var shift = (event.modifiers & Qt.ShiftModifier) !== 0
         var upDown = !alt && !ctrl
             && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)
         var transport = ctrl && !alt
@@ -130,12 +132,13 @@ Item {
                 || event.key === Qt.Key_Left || event.key === Qt.Key_Right
                 || event.key === Qt.Key_M || event.key === Qt.Key_S
                 || event.key === Qt.Key_R)
+        // Sizing keys share Shortcuts.js with the panel's catcher, so a chord
+        // that only one of them recognises cannot be swallowed by the editor.
         var altCommand = alt && (event.key === Qt.Key_S || event.key === Qt.Key_T
             || event.key === Qt.Key_K
             || event.key === Qt.Key_A || event.key === Qt.Key_C
             || event.key === Qt.Key_O || event.key === Qt.Key_P
-            || event.key === Qt.Key_Equal || event.key === Qt.Key_Plus
-            || event.key === Qt.Key_Minus || event.key === Qt.Key_Underscore)
+            || Shortcuts.isSizingKey(shift, event.key, event.text))
         if (!upDown && !transport && !altCommand) return false
         // Accepting here stops the native field from also inserting whatever
         // character an Alt chord produced.

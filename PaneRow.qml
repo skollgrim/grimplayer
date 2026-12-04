@@ -197,7 +197,6 @@ Item {
     Layout.fillHeight: true
     rowSpacing: root.prefs ? root.prefs.rowSpacing : 0
     rowSeparators: root.prefs ? root.prefs.rowSeparators : false
-    focusGlow: root.prefs ? root.prefs.focusGlow : true
     showHeading: root.prefs ? root.prefs.paneHeadings : true
     playingMarker: root.playingMarker
     uiScale: root.prefs ? root.prefs.uiScale : 1
@@ -279,9 +278,6 @@ Item {
         height: parent.height
         thickness: root.dividerThickness
         ruleColor: root.ruleColor
-        // The column-separator setting. Off hides the rule; the panes still meet
-        // at the same boundary, so nothing moves.
-        visible: root.prefs ? root.prefs.paneSeparators : true
     }
 
     PaneDivider {
@@ -290,6 +286,5 @@ Item {
         height: parent.height
         thickness: root.dividerThickness
         ruleColor: root.ruleColor
-        visible: root.prefs ? root.prefs.paneSeparators : true
     }
 }

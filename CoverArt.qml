@@ -807,7 +807,7 @@ Item {
     // Corner radius of the artwork in logical pixels. Zero draws it as a plain
     // square, corner to corner; the ring above follows the same radius, so a
     // square cover gets a square ring.
-    property int cornerRadiusPx: 10
+    property int cornerRadiusPx: 20
 
     // The corner radius the frame and its ring share, scaled with the interface.
     readonly property int cornerRadius: Math.round(root.cornerRadiusPx * root.uiScale)

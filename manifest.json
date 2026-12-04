@@ -4,7 +4,7 @@
   "name": "GrimPlayer",
   "version": "1.6.0",
   "author": "skollgrim",
-  "description": "MPD browser with artist, album and track panes, cover art, a now-playing strip and synced lyrics",
+  "description": "MPD browser with artist, album and track panes, covers, a now-playing strip and synced lyrics",
   "kinds": [
     "service",
     "panel"

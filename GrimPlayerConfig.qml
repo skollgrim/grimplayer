@@ -2161,6 +2161,17 @@ Item {
         saveSoon()
     }
 
+    // Take manual control of the library cover size. The size keys cannot move
+    // coverScale while the mode is auto, so the first nudge pins the placement
+    // the window actually chose; the row's setter then seeds the size that
+    // belongs to that placement (100 pane / 30 floating). The keypress steps
+    // from there, so it starts at the cover on screen rather than a number left
+    // over from the other placement.
+    function pinCoverBand(paneShowing) {
+        assign(entryFor("coverBandMode"), paneShowing ? "on" : "off")
+        saveSoon()
+    }
+
     // Step a size without wrapping. The size keys are nudges: running up to the
     // last rung should stay there rather than dropping back to the smallest,
     // which looks like the font collapsed. A stale value still steps to an end,
