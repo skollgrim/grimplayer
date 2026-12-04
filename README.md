@@ -114,8 +114,8 @@ then a one-liner around whichever of the three you prefer.
 | `Alt` + `T` | Tag editor |
 | `Alt` + `K` | Karaoke view (toggle) |
 | `Alt` + `A` | Album view (toggle) |
-| `Alt` + `P` | Now playing bar (toggle; karaoke starts without it) |
-| `Alt` + `Shift` + `P` | Seeker only (toggle; the bar becomes one seek bar) |
+| `Alt` + `P` | Now playing bar (toggle; karaoke starts without it and toggles for that session only) |
+| `Alt` + `Shift` + `P` | Seeker only (toggle; the bar becomes one seek bar, saved for next time) |
 | `Alt` + `C` | Cycle the cover pane (library) or karaoke cover placement |
 | `Alt` + `O` | Karaoke background opacity (when that cover is showing) |
 | `Alt` + `=` / `-` | Text size for the current view (`Shift` + `=` on Nordic layouts) |
