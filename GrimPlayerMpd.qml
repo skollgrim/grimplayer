@@ -1244,7 +1244,7 @@ Item {
     signal coversChanged()
 
     // What the last cover edit did and to which albums, so the panel can tell a
-    // deliberate removal from an album that never had art at all and leave the
+    // deliberate removal from an album that never had cover at all and leave the
     // cleared album empty rather than fetching a cover straight back into it.
     property string lastCoverAction: ""
     property var lastCoverDirs: []
@@ -1255,7 +1255,7 @@ Item {
     // hidden by it -- the editor's preview would show the new cover and Save
     // would flip straight back to the old one. "embedded" tells the probe to show
     // the picture inside the files and ignore the sidecar; "none" tells it to
-    // show no art at all, so a deliberate removal is not filled back in by the
+    // show no cover at all, so a deliberate removal is not filled back in by the
     // sidecar or by the stores. Kept beside the country cache for the same
     // reason: it is derived from a user action and should survive a restart.
     readonly property string coverOverridePath: root.stateDir + "/coveroverrides.json"

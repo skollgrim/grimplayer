@@ -240,14 +240,14 @@ Item {
         // when the cover pane is pinned on or off; under "auto" the window picks
         // the placement and the panel derives the share to match, so the card hides
         // this slider there. Pinning still moves it between 100% (pane, where the
-        // art is the point) and 30% (floating, where it is a corner accent), so
+        // cover is the point) and 30% (floating, where it is a corner accent), so
         // toggling the pane lands on a sensible size without a second slider to
         // visit.
         property int coverScale: 30
 
         // The covers album view and karaoke size for themselves, as a share of
         // the room each layout can give them: 100 leaves the natural fit alone,
-        // smaller values hold the art back. The library/browser cover keeps its
+        // smaller values hold the cover back. The library/browser cover keeps its
         // own size under Library view (coverScale); these two live with their views.
         property int albumCoverScale: 100
         property int karaokeCoverScale: 100
@@ -1385,14 +1385,6 @@ Item {
             after: "stripSeekEdge"
         },
         {
-            key: "quietTime",
-            section: "nowPlaying",
-            label: "Time size",
-            hint: "Draw the elapsed and total time in the small body size instead of the regular one",
-            options: [false, true],
-            format: function (v) { return v ? "Small" : "Regular" }
-        },
-        {
             key: "seekThickness",
             section: "nowPlaying",
             label: "Seeker height",
@@ -1431,18 +1423,29 @@ Item {
         {
             key: "fontTitle",
             section: "nowPlaying",
-            label: "Now playing",
-            hint: "Now playing title, as an offset from the theme",
+            label: "Track size",
+            hint: "Track title in the strip, as an offset from the theme",
             options: [-4, -3, -2, -1, 0, 1, 2, 3, 4],
             format: root.deltaText
         },
         {
             key: "fontBody",
             section: "nowPlaying",
-            label: "Artist & time",
-            hint: "Artist, elapsed/total time, and the compact companion titles, as an offset from the theme",
+            label: "Artist size",
+            hint: "Artist line in the strip, as an offset from the theme",
             options: [-4, -3, -2, -1, 0, 1, 2, 3, 4],
             format: root.deltaText
+        },
+        {
+            key: "quietTime",
+            section: "nowPlaying",
+            label: "Time size",
+            hint: "Draw the elapsed and total time in the small body size instead of the regular one",
+            options: [false, true],
+            // The clock is type, not a seeker detail: it sits beside Artist size
+            // rather than among the progress and seeker rows it used to follow.
+            orderAfter: "fontBody",
+            format: function (v) { return v ? "Small" : "Regular" }
         },
         // ---- Cover ----
         //

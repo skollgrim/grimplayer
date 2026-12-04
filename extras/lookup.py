@@ -16,7 +16,7 @@ is how the editor walks on to the next candidate without searching again.
 The cover is not taken from MusicBrainz. The Cover Art Archive is tied to the
 release, which makes it the honest source, but it is community scans -- white
 borders, odd crops, a photo of a CD on a table. The two stores (iTunes, then
-Deezer) serve clean, square, well-lit artwork, so they are asked first and the
+Deezer) serve clean, square, well-lit covers, so they are asked first and the
 archive is only consulted when neither has a confident match. Each source is
 queried for the size the caller wants, since none of them will let a local
 resize happen and every one of them will serve a scaled copy for free:
@@ -416,7 +416,7 @@ def match_tracks(metas, tracks, rels):
     return matched
 
 
-# ---- artwork sources ---------------------------------------------------------
+# ---- cover sources ---------------------------------------------------------
 #
 # Everything below is about one question: which of the covers on offer is the
 # right album and the best picture. The stores are searched by name, so their
@@ -565,7 +565,7 @@ def itunes_candidates(artist, album, year, tracks, size):
             # because it was the only one fetched. Any "<w>x<h>bb" segment is
             # resized instead. A URL with no such segment is left alone: the
             # download is measured and the real dimensions decide, so an
-            # untouched URL only wins when it is the only artwork on offer.
+            # untouched URL only wins when it is the only cover on offer.
             out.append({
                 "source": "iTunes",
                 "url": re.sub(r"\d+x\d+bb", "%dx%dbb" % (size, size), url, count=1),

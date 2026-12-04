@@ -9,7 +9,7 @@ nothing polls.
 
 With **Adaptive colours** on, the panel follows the playing album's sleeve:
 
-![GrimPlayer recoloured from the album art](preview2.png)
+![GrimPlayer recoloured from the album cover](preview2.png)
 
 ## What it does
 
@@ -297,7 +297,7 @@ Because the folder is left alone, an album that already has a sidecar image woul
 otherwise keep showing it. The editor therefore remembers the decision per album
 (in `~/.local/state/skollgrim.grimplayer/coveroverrides.json`): a set cover tells
 the player to show the embedded picture and ignore the sidecar beside the tracks,
-and a removal tells it to show no art at all rather than falling back to the
+and a removal tells it to show no cover at all rather than falling back to the
 sidecar or the stores. The choice survives a restart and is undone by deleting
 that album's entry from the file (or the file itself).
 
@@ -448,10 +448,10 @@ one held back, and the cover beside them. Entering the view snaps the browser's
 selection to the playing album, and a track change moves it along, so the same
 keys work there — `↑`/`↓` or `j`/`k` to move, typing to jump, `Enter` to play the
 row under the caret. The cover is the same square karaoke uses beside the words,
-so equal **Cover size** settings put the art at the same size and the same spot
+so equal **Cover size** settings put the cover at the same size and the same spot
 in both views; the cover-pane margin, position and border settings apply as they
 do in the browser. In the library the right edge follows **Cover padding**: with
-it off the art runs flush to the panel edge. Album view instead keeps the same
+it off the cover runs flush to the panel edge. Album view instead keeps the same
 margin as karaoke, so the cover stays framed when switching between the two.
 `Alt` + `A` again, or `Esc`, returns to the browser, and `Alt` + `K` switches
 straight to karaoke. `Alt` + `P` hides
@@ -493,7 +493,7 @@ album view uses **Cover size** under Album view, karaoke's framed cover uses
 **Cover size** under Karaoke view, and its background wash uses **Background
 cover size** while it is showing. Album view runs from 50% to 150% of the natural
 fit, karaoke from 50% to 110%, each stopping short of the room the titles or
-words need. Below that natural fit the art stays centred in its own slot, so the
+words need. Below that natural fit the cover stays centred in its own slot, so the
 titles or words beside it keep their place while the cover shrinks around its
 middle. **Cover glow** under Cover dresses album view and karaoke's side
 cover only; the library's pane and floating cover stay flat. So do the
@@ -532,12 +532,12 @@ with Nautilus, the desktop `FileManager1` service and `xdg-open` as fallbacks.
   and the embedded picture (or nothing) wins there until the entry is deleted. For a cue album the audio is a single
   file beside the cue whose name MPD never reports, so `ffmpeg` is pointed at
   the cue's own stem with the usual rip extensions tried in turn; a cue whose
-  audio is named differently will not have its embedded art found.
+  audio is named differently will not have its embedded cover found.
 - **Fetched covers are the last choice and are never written into the music.** A
   downloaded cover is cached as `covers/<hash>.online.jpg`, beside the
   `<hash>.jpg` the `ffmpeg` extraction writes, and is used only once the sidecars
   and the embedded picture have both come up empty — so a store's guess never
-  stands in for what the file actually holds, and clearing the embedded art lets
+  stands in for what the file actually holds, and clearing the embedded cover lets
   the download show again. Nothing is written to the album folder and no sidecar
   is created. Removing a cover by hand hides the download for that album, so a
   deliberate removal stays empty rather than being filled back in; the decision is

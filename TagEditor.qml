@@ -185,7 +185,7 @@ Item {
     property var perFileDraft: ({})
     property bool lookupBusy: false
     // Whether the pending cover came from a lookup rather than the user, so a
-    // cycle to a candidate with no art can take it back instead of leaving the
+    // cycle to a candidate with no cover can take it back instead of leaving the
     // previous candidate's cover looking like the new one's.
     property bool coverFromLookup: false
 
@@ -1919,7 +1919,7 @@ Item {
 
                         // Shown until the cover is marked for removal. The instance
                         // overrides CoverArt's own visibility because the editor always
-                        // wants the disc when there is no art, and never wants disk art
+                        // wants the disc when there is no cover, and never wants disk cover
                         // standing in for a cover the user has just cleared.
                         CoverArt {
                             id: previewArt

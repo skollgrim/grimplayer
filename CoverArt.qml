@@ -1,25 +1,25 @@
 pragma ComponentBehavior: Bound
-// Album art for the track currently playing.
+// Album cover for the track currently playing.
 //
-// Artwork is found on disk beside the tracks first: MPD's `file` is a
+// Cover is found on disk beside the tracks first: MPD's `file` is a
 // library-relative path, so the album's own directory is just its parent, and the
 // cover is the conventional cover.jpg in there.
 //
-// Failing that, the art is pulled out of the track itself. A tagged library keeps
+// Failing that, the cover is pulled out of the track itself. A tagged library keeps
 // the image inside the file and writes nothing beside it, so those albums would
-// otherwise land on the placeholder. MPD can serve embedded art (`albumart` returns the
+// otherwise land on the placeholder. MPD can serve embedded cover (`albumart` returns the
 // picture as binary), but it cannot be used here: this plugin talks to MPD through
 // Quickshell.Io.Socket, whose reads arrive as UTF-8 text, and a JPEG or PNG does
 // not survive that decoding. So the file is handed to ffmpeg instead, which writes
 // the picture out as a JPEG that is then cached per album and loaded like any
 // other cover. ffmpeg is optional throughout -- absent, or failing on a track with
-// no embedded art, and the album simply keeps the placeholder, exactly as before.
+// no embedded cover, and the album simply keeps the placeholder, exactly as before.
 //
 // Deliberately an overlay rather than a column in the now-playing strip. The
 // strip already carries title, artist, seek bar, transport and volume, and adding
 // a 168px square to that row would push the transport controls around and change
 // the strip height. Bottom-right over the tracks pane keeps it out of the way of
-// everything you interact with, and the pane behind it is a list, so the art
+// everything you interact with, and the pane behind it is a list, so the cover
 // lands on mostly-empty space.
 //
 // The probe walks a candidate list because cover.jpg is only a convention.
@@ -29,7 +29,7 @@ pragma ComponentBehavior: Bound
 // sensitive, and the tag-derived "<artist> - <album>" and "<album>" names that
 // taggers use when one folder holds several releases. The cached extraction is
 // last, which is what makes a sidecar image win over the one inside the file: a
-// re-tag that changes the embedded art leaves the old sidecar behind, and having
+// re-tag that changes the embedded cover leaves the old sidecar behind, and having
 // the tag win would make the two disagree.
 //
 // The walk is driven by the Image's own load status rather than by a separate
@@ -53,7 +53,7 @@ Item {
     // to be handed the service.
     property var mpd: null
 
-    // The panel shows the playing track's art; the tag editor shows the art for
+    // The panel shows the playing track's cover; the tag editor shows the cover for
     // its selection, which need not be what is playing. `subject` is that
     // selection's first song plus its library-relative file, and when it is set
     // it stands in for `mpd.current` everywhere the context is read. Null in the
@@ -69,12 +69,12 @@ Item {
     // panel's copy does, because its cover belongs to the album that is playing:
     // dropping it meant the next summon walked the candidate list from the top
     // again, with the placeholder up for as long as that took, which read as the
-    // artwork reloading every time the panel was shown. The tag editor's preview
+    // cover reloading every time the panel was shown. The tag editor's preview
     // does not -- its selection can carry a cover the user chose and never saved,
     // so it starts clean rather than reopening on that preview.
     property bool keepCoverWhileHidden: false
 
-    // Whether an album with no artwork on disk or in the files may have one
+    // Whether an album with no cover on disk or in the files may have one
     // fetched from the stores. On by default; off keeps the player entirely
     // offline and such albums on the placeholder. Injected from the settings,
     // with the code default here for a component placed on its own.
@@ -179,7 +179,7 @@ Item {
 
     readonly property var palette: quantizer.colors
 
-    // Real artwork, as opposed to the placeholder the CD is drawn for. The
+    // Real cover, as opposed to the placeholder the CD is drawn for. The
     // panel only recolours on a Ready image, so the flash through Loading when
     // one album replaces another never reaches the UI.
     readonly property bool hasArt: art.status === Image.Ready
@@ -203,7 +203,7 @@ Item {
     //
     // Kept apart from candidateIndex resting on the last name, which is also true
     // while that name is still loading. Reading that as "exhausted" declared no
-    // art one name early -- the held cover was dropped to the placeholder in the
+    // cover one name early -- the held cover was dropped to the placeholder in the
     // gap before the last candidate had even been given its chance.
     property bool walkDone: false
 
@@ -215,21 +215,21 @@ Item {
     // abandoned, and that already holds noArt false.
     property bool resolving: false
 
-    // Definitively no artwork for this album: nothing was ever found, the
+    // Definitively no cover for this album: nothing was ever found, the
     // candidate walk has run off its end, and the embedded-picture fallback has
     // finished without producing one.
     //
     // This, not the Image's status, is what the panel falls back to the theme on.
     // The status is not a truthful "there is no cover" signal while the probe is
     // still working -- between candidates it sits in Error, and treating each of
-    // those as "no art" reset the panel to the theme for a frame in the middle of
+    // those as "no cover" reset the panel to the theme for a frame in the middle of
     // every album change, which is exactly the flash this replaces.
     //
     // `resolving` is the one gap the other terms miss: ffmpeg can exit having
     // written a picture, and the Image has yet to load it. Walk-done is already
     // true (the sidecars were all absent) and the extractor has stopped, so
     // without this the frame between the extraction landing and the Image
-    // reaching Ready read as no art and flashed the theme.
+    // reaching Ready read as no cover and flashed the theme.
     readonly property bool noArt: !foundArt
                                   && walkDone
                                   && !extractor.running
@@ -246,7 +246,7 @@ Item {
         return Paths.musicDir(Quickshell.env("XDG_MUSIC_DIR"), Quickshell.env("HOME"))
     }
 
-    // ---- embedded artwork cache ----
+    // ---- embedded cover cache ----
     //
     // Sits beside the settings file the panel already keeps, because it is the
     // same kind of thing: something derived from the library that should survive a
@@ -358,7 +358,7 @@ Item {
 
     // The library-relative path of the track being shown: the tag editor's
     // selection when there is one, otherwise what is playing. Empty when there
-    // is nothing to show art for.
+    // is nothing to show a cover for.
     function currentFile() {
         if (root.subject && root.subject.file) return String(root.subject.file)
         if (!mpd || !mpd.current || !mpd.current.file) return ""
@@ -368,7 +368,7 @@ Item {
     // The cue fold and the "." root key live in one shared implementation now,
     // Covers.albumDir; this component reads it through currentAlbumDir below.
 
-    // Absolute paths ffmpeg should try for embedded artwork, in order.
+    // Absolute paths ffmpeg should try for embedded cover, in order.
     //
     // A normal track is one path. A cue album's audio is a single file beside
     // the cue whose name the cue does not have to share, so the cue's own stem
@@ -391,7 +391,7 @@ Item {
         return [root.musicDir + "/" + f]
     }
 
-    // Album directories already found to carry no embedded art. In memory rather
+    // Album directories already found to carry no embedded cover. In memory rather
     // than as marker files on disk: ffmpeg runs again for them once per shell
     // session, which for a handful of albums is invisible, and it keeps the state
     // directory holding only things worth keeping.
@@ -603,7 +603,7 @@ Item {
 
     // ---- online fallback ----
     //
-    // The last place art can come from. A cached download is loaded rather than
+    // The last place a cover can come from. A cached download is loaded rather than
     // probed with a throwaway loader, the same trick the candidate walk uses: the
     // Image that has to load the file anyway is what reports whether it worked.
     // A miss is not an error, it just moves the state machine on to asking the
@@ -791,12 +791,12 @@ Item {
         return Math.round(capped * (root.pixelRatio || 1))
     }
 
-    // Ring around the artwork. The toggle and its thickness are separate so the
+    // Ring around the cover. The toggle and its thickness are separate so the
     // ring can be dropped without losing the thickness it was set to.
     property bool coverBorder: true
     property int coverBorderWidth: 1
 
-    // A soft ground behind the framed artwork: a blurred accent silhouette and
+    // A soft ground behind the framed cover: a blurred accent silhouette and
     // a short contact shadow. It sits behind the ring, so turning the ring off
     // leaves the glow rather than removing both. Off is the flat frame. The
     // caller enables this only for album view and karaoke's side cover; the
@@ -804,7 +804,7 @@ Item {
     // and the tag editor's thumbnail stay flat.
     property bool coverGlow: false
 
-    // Corner radius of the artwork in logical pixels. Zero draws it as a plain
+    // Corner radius of the cover in logical pixels. Zero draws it as a plain
     // square, corner to corner; the ring above follows the same radius, so a
     // square cover gets a square ring.
     property int cornerRadiusPx: 20
@@ -812,9 +812,9 @@ Item {
     // The corner radius the frame and its ring share, scaled with the interface.
     readonly property int cornerRadius: Math.round(root.cornerRadiusPx * root.uiScale)
 
-    // Whether an album with no artwork anywhere shows the disc. Off leaves the
+    // Whether an album with no cover anywhere shows the disc. Off leaves the
     // corner empty rather than standing in a graphic for a cover that does not
-    // exist. Real artwork always shows regardless: this is only about the
+    // exist. Real cover always shows regardless: this is only about the
     // absence of a cover.
     property bool placeholder: true
 
@@ -859,7 +859,7 @@ Item {
     // for it while the placeholder is wanted. The panel's instance sets `visible`
     // from the view it belongs to, which overrides the binding at the bottom of
     // this file, so the frame's children gate on this instead. With the
-    // placeholder off and no artwork the corner stays empty rather than showing a
+    // placeholder off and no cover the corner stays empty rather than showing a
     // disc the setting was turned off to remove.
     readonly property bool paintsCover: root.showingArt || root.placeholder
 
@@ -885,7 +885,7 @@ Item {
     }
 
     // Tag value for the current track, or "" when MPD has nothing loaded. Album
-    // art is sometimes named after the tags rather than a fixed word, so the
+    // cover is sometimes named after the tags rather than a fixed word, so the
     // candidate list needs them.
     function currentTag(key) {
         var src = root.subject && root.subject.song ? root.subject.song
@@ -895,7 +895,7 @@ Item {
         return v === undefined || v === null ? "" : String(v).trim()
     }
 
-    // "<artist> - <album>" and "<album>" are how artwork gets named when a
+    // "<artist> - <album>" and "<album>" are how cover gets named when a
     // folder holds more than one release, so those names are probed too: a folder
     // can sit next to "Artist - Album.jpg" with nothing called cover.jpg anywhere
     // near it.
@@ -960,7 +960,7 @@ Item {
     // "Disc 1", "CD2", "side 1", "Vol. 3", or a bare small number. Only these look
     // one level up for the cover (see candidateList): a normal "Artist/Album"
     // wants the cover inside Album, and reaching into Artist unconditionally would
-    // let an artist image stand in for the album art.
+    // let an artist image stand in for the album cover.
     //
     // A bare number is only a disc when it is small. A folder named for a year
     // ("1975") is an ordinary album directory -- often the only folder under the
@@ -1037,7 +1037,7 @@ Item {
         candidates = candidateList(dir)
         candidateIndex = 0
         // An empty list has no name to walk, so it is exhausted from the start:
-        // the cleared album (override "none") lands here and must read as no art.
+        // the cleared album (override "none") lands here and must read as no cover.
         walkDone = candidates.length === 0
         foundArt = false
         var first = candidates.length > 0 ? Covers.fileUrl(candidates[0]) : ""
@@ -1107,7 +1107,7 @@ Item {
     // mpd.current is a plain map rebuilt from every `currentsong`, so it changes
     // identity on every status update -- including play and pause on the same
     // track. Reloading the cover on each of those made the Image drop back to
-    // Null and flash the placeholder over artwork that had not changed at all.
+    // Null and flash the placeholder over cover that had not changed at all.
     // The same applies to moving within one album: every track change fires
     // currentChanged, but the cover lives in the album directory and is already
     // on screen. Keying on the directory skips both cases.
@@ -1132,7 +1132,7 @@ Item {
     // Coming back on screen re-probes, but going off it is not a teardown. The
     // held cover, the album directory it belongs to, the palette and any fade or
     // fetch in flight all stay as they were, so showing the panel again is not a
-    // fresh probe; one would reload the artwork and blank it for a moment.
+    // fresh probe; one would reload the cover and blank it for a moment.
     onActiveChanged: {
         if (!root.active) {
             // The panel's own copy keeps everything (see keepCoverWhileHidden).
@@ -1155,14 +1155,14 @@ Item {
         }
         // Nothing is on screen for the album that is current, so ask again rather
         // than leave the frame empty: the panel was closed while the first cover
-        // was still being found, or the album has no art at all. refresh() skips
+        // was still being found, or the album has no cover at all. refresh() skips
         // this case on its own, the album directory having not changed.
         if (root.keepCoverWhileHidden && !root.foundArt) root.loadedDir = ""
         refresh()
     }
 
     // The album has been found to have no cover anywhere. Drop the held cover so
-    // the placeholder takes over instead of the previous album's art lingering.
+    // the placeholder takes over instead of the previous album's cover lingering.
     // The palette's source has to go with it: `resolvedSource` is only assigned
     // when a picture reaches Ready, so it still names the last album here, and
     // leaving it would let a cached palette for that album be mistaken for this
@@ -1184,14 +1184,14 @@ Item {
         // The service rewrote this album's cover (the tag editor set or cleared
         // it). The album directory has not changed, so refresh() would skip it,
         // but what is on disk has -- drop the memory of the loaded directory and
-        // probe again. noEmbedded is cleared too, so an album whose embedded art
+        // probe again. noEmbedded is cleared too, so an album whose embedded cover
         // was just added or removed is asked afresh rather than trusting the
         // answer from before the edit.
         //
         // A removal is honoured in the other direction as well: an album the user
         // deliberately emptied should stay empty rather than have the stores fill
         // it straight back in, so that directory is marked as one not to fetch.
-        // Setting a cover clears any such mark, since the album now has art of
+        // Setting a cover clears any such mark, since the album now has cover of
         // its own and a later fallback is allowed again.
         function onCoversChanged() {
             // Only the albums this edit touched are re-armed: a set or a removal
@@ -1242,13 +1242,13 @@ Item {
     Component.onCompleted: refresh()
 
     // Sized against the pane it sits in rather than picked round: this is the
-    // one large element on the screen. The size is the artwork-size setting -- a
+    // one large element on the screen. The size is the cover-size setting -- a
     // share of the pane height, so it scales with the window -- and the panel
     // sets width and height from it.
 
-    // On screen whenever there is something to show: real artwork, or the disc when
+    // On screen whenever there is something to show: real cover, or the disc when
     // an album has none and the placeholder is left on. With the placeholder off
-    // and no artwork, the whole frame goes -- an empty corner rather than a graphic
+    // and no cover, the whole frame goes -- an empty corner rather than a graphic
     // standing in for a cover that does not exist.
     //
     // Callers that place this frame in a view of their own set `visible` as well
@@ -1262,10 +1262,10 @@ Item {
     // a short shadow beneath it so the frame sits on the surface rather than
     // floating over it. Both come from the one MultiEffect pass, which is the
     // cheapest way to draw them together; the source is a plain colour, so no
-    // second copy of the artwork is decoded or blurred. The silhouette reaches
+    // second copy of the cover is decoded or blurred. The silhouette reaches
     // past the frame before it blurs, so the halo starts outside the picture
     // rather than being clipped to its edge. The effect only runs while there is
-    // real art, and the caller turns it off for washes and thumbnails. Static: it
+    // real cover, and the caller turns it off for washes and thumbnails. Static: it
     // is re-rendered on an album or layout change, never animated.
     Item {
         id: glow
@@ -1308,7 +1308,7 @@ Item {
         }
     }
 
-    // Outward border: a larger rounded rectangle behind the artwork, so the
+    // Outward border: a larger rounded rectangle behind the cover, so the
     // visible ring sits on the dark pane background rather than on the image.
     // That keeps the border readable on bright covers and frames the cover
     // into the surrounding UI instead of letting it float above the panel.
@@ -1327,7 +1327,7 @@ Item {
         anchors.fill: parent
         radius: root.cornerRadius
         // Item.clip cuts to the bounding rectangle, not to the rounded shape, so
-        // on its own it leaves the artwork's own square corners sticking out past
+        // on its own it leaves the cover's own square corners sticking out past
         // the radius and the frame reads as a rounded border drawn over a square
         // photo. The layer below masks the whole subtree by the rounded outline
         // instead, which is what actually has to happen to the corners. clip stays
@@ -1349,13 +1349,13 @@ Item {
         visible: root.paintsCover
         // Opaque, and in the panel's own background colour, so the frame behind this
         // shows as nothing but its rim. The frame is a filled rectangle rather than
-        // an outline -- the artwork covers its centre and leaves only the ring --
+        // an outline -- the cover fills its centre and leaves only the ring --
         // and a fill that let it through would put the placeholder on a pale slab
         // and read as a lit square rather than a CD on the pane. It also gives the
         // centre hole something true to be a hole in.
         color: root.colBackground
 
-        // Shown until real art is Ready, and permanently when the album has none.
+        // Shown until real cover is Ready, and permanently when the album has none.
         // A CD sitting on the pane: a circle and nothing else. A washed square
         // would read as a lit tile with a faint circle on it rather than as a disc.
         //
@@ -1370,7 +1370,7 @@ Item {
             anchors.fill: parent
             // The disc is the placeholder, so it is only painted while the
             // placeholder is wanted; with the setting off, an album without
-            // artwork gets a bare corner. And not while a cover is on screen,
+            // cover gets a bare corner. And not while a cover is on screen,
             // which is what keeps it from flashing between two covers.
             visible: root.placeholder && !root.showingArt
 
@@ -1456,7 +1456,7 @@ Item {
                 // stores are the next question.
                 if (root.onlineState === "probe") { root.startOnlineFetch(); return }
                 // A download that was fetched but will not load is treated as a
-                // miss: the album is remembered as having no online art and the
+                // miss: the album is remembered as having no online cover and the
                 // placeholder stays, rather than the probe looping.
                 if (root.onlineState === "show") {
                     root.markNoOnline(root.onlineDir)
@@ -1466,8 +1466,8 @@ Item {
                 }
                 // This candidate is not on disk. Try the next name; when they are
                 // all exhausted the placeholder stays on screen, which is the right
-                // outcome for an album with no art beside the tracks -- unless the
-                // artwork is inside the file, which is the last thing worth asking.
+                // outcome for an album with no cover beside the tracks -- unless the
+                // cover is inside the file, which is the last thing worth asking.
                 var next = root.candidateIndex + 1
                 if (next < root.candidates.length) {
                     root.candidateIndex = next

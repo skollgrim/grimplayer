@@ -22,7 +22,7 @@ var HOLD = "hold"
 
 // state: {
 //     adaptive: bool,        // the adaptive-colours setting is on
-//     hasArt: bool,          // the probe found artwork for this cover
+//     hasArt: bool,          // the probe found an image for this cover
 //     paletteSource: string, // the cover URL the held colours were read from
 //     paletteSize: int,      // how many colours are held
 //     noArt: bool            // the probe finished with nothing to read
@@ -31,7 +31,7 @@ var HOLD = "hold"
 // already known for it (or null).
 function pick(state, source, cached) {
     if (!state.adaptive) return { action: RESET }
-    // A finished no-art probe outranks the cache. The source may still name the
+    // A finished no-cover probe outranks the cache. The source may still name the
     // previous album: the panel reads it from the Image's last Ready state, and
     // a new probe clears that only when it resolves a new picture. Applying the
     // old album's cached colours here would leave its theme on an album whose

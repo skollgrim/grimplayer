@@ -323,7 +323,7 @@ Item {
             root.scrollToCurrentLyric()
         }
         // A new library root has to reach the service immediately: the next
-        // tag save, artwork extraction or lyrics lookup must not still use the
+        // tag save, cover extraction or lyrics lookup must not still use the
         // folder the panel was seeded with at startup.
         function onMusicDirChanged() { root.applyMusicDir() }
 
@@ -389,24 +389,24 @@ Item {
     readonly property real pixelRatio: root.activeScreen
         ? (root.activeScreen.devicePixelRatio || 0) : 0
 
-    // The artwork-pane setting gives the cover its own pane: a fourth column on
+    // The cover-pane setting gives the cover its own pane: a fourth column on
     // the right, as tall as the lists beside it, with the cover set into the pane
     // at a chosen height (top, middle or bottom). It wears the same rounded
     // corners as the floating cover, so it reads as a deliberate panel of the
     // layout rather than something crammed against the frame. The track details
     // stay in the footer, which is otherwise unchanged, so the bar reads the same
-    // whether the pane is on or off. That is the Georgia-ReBORN idea -- art as a
+    // whether the pane is on or off. That is the Georgia-ReBORN idea -- cover as a
     // first-class panel rather than a footer -- adapted to keep all three lists
     // in view.
     //
     // The setting has three states: pin the pane on, pin it off, or let the
     // window decide. The pane only earns its width when there is room for it
-    // beside three readable lists, so below the threshold auto folds the art
+    // beside three readable lists, so below the threshold auto folds the cover
     // back into the floating corner cover.
     //
     // The threshold is a floor read as a share of the monitor the panel is on,
     // not of the window itself: a window at or above that share of the screen's
-    // width keeps the pane, and one narrower than it folds the art into the
+    // width keeps the pane, and one narrower than it folds the cover into the
     // floating corner cover. A share of the window would be circular, since the
     // window is what is being judged, and a fixed pixel figure would ignore the
     // very difference between monitors this is meant to track.
@@ -595,7 +595,7 @@ Item {
         running: root.frameReading
         onTriggered: root.frameRunExpired()
     }
-    // The share of the pane region the art takes. The two placements want
+    // The share of the pane region the cover takes. The two placements want
     // different sizes -- the pane is the point of its layout and opens full, the
     // floating cover is a corner accent and rests small -- so in auto mode the
     // placement the window chose picks the size rather than the stored value.
@@ -608,13 +608,13 @@ Item {
     // margin gives way on its own as the cover grows to fill the pane.
     readonly property int bandPadding: Math.round(14 * prefs.uiScale)
     readonly property int floatGutter: Math.round(20 * prefs.uiScale)
-    // The word surfaces (album and karaoke) frame their art against the same
+    // The word surfaces (album and karaoke) frame their cover against the same
     // margin, so switching between them does not press the cover to the edge.
     readonly property int readingMargin: Math.round(40 * prefs.uiScale)
-    // Everything above the footer strip: the lists and the artwork pane.
+    // Everything above the footer strip: the lists and the cover pane.
     readonly property int paneHeight: Math.max(0, window.height - root.stripHeight)
     // In the library the margin comes from one setting for every edge of the
-    // artwork pane: padding off runs the cover flush to the divider and the
+    // cover pane: padding off runs the cover flush to the divider and the
     // panel edge, padding on gives it the same inset on the right as inside.
     // Album view keeps readingMargin instead. Either way it is part of the
     // pane's width, not the cover's, so it comes out of the lists' room.
@@ -627,7 +627,7 @@ Item {
     })
 
     // The cover size is a share of the pane region rather than a pixel count,
-    // so the art scales with the window: 100% is the full distance from the very
+    // so the cover scales with the window: 100% is the full distance from the very
     // top of the player to the now-playing strip, and every smaller value is that
     // fraction of it. A share is what lets one setting mean "fill the pane" on
     // any monitor, instead of landing at a different effective size on each. The
@@ -653,7 +653,7 @@ Item {
     //
     // Album view borrows this pane even when the browser folds the cover back to
     // a floating corner. It now shares karaoke's feature fit -- same margin, same
-    // companion floor, same 100% -- so the art is the same size and sits in the
+    // companion floor, same 100% -- so the cover is the same size and sits in the
     // same centred spot when both views are barless. The scale is album view's
     // own; karaoke keeps its separate one.
     readonly property int albumCoverSize: LayoutMath.albumCoverSize(
@@ -661,8 +661,8 @@ Item {
         root.karaokeCoverGap, root.karaokeMinTextWidth,
         prefs.uiScale, prefs.albumCoverScale)
     // The width album view keeps for the cover. It is the natural fit below
-    // 100%, so shrinking the art leaves the titles where they are and moves only
-    // the art's edges; above 100% it follows the larger cover into the room the
+    // 100%, so shrinking the cover leaves the titles where they are and moves only
+    // the cover's edges; above 100% it follows the larger cover into the room the
     // titles can spare.
     readonly property int albumCoverSlot: LayoutMath.featureCoverSlotSize(
         window.width, root.paneHeight, root.karaokeMargin,
@@ -688,16 +688,16 @@ Item {
         rule: root.coverPaneRule,
         edgeGap: root.coverEdgeGap
     })
-    // Width of the artwork pane: the cover, its right margin, and -- when padding
+    // Width of the cover pane: the cover, its right margin, and -- when padding
     // is on -- the inner margin plus the rule strip. With padding off the cover
     // meets the divider and the panel edge, riding over the rule; the rule shows
-    // above and below the art, as if the cover had eaten the stretch it covers
+    // above and below the cover, as if the cover had eaten the stretch it covers
     // (see the CoverArt item below).
     readonly property int coverPaneWidth: LayoutMath.coverPaneWidth({
         shown: root.coverPaneShown,
         albumView: root.albumView,
-        // Album view reserves the cover's own slot, not the art's current size,
-        // so the titles and words beside it do not move when the art shrinks.
+        // Album view reserves the cover's own slot, not the cover's current size,
+        // so the titles and words beside it do not move when the cover shrinks.
         paneCoverSize: root.albumView ? root.albumCoverSlot : root.paneCoverSize,
         coverPad: root.coverPad,
         padded: prefs.coverPadding,
@@ -706,7 +706,7 @@ Item {
     })
     // Extra inset for the tracks pane's rows. The pane rule sits on the cover's
     // inner edge and the cover hides it, so with only the shared inset the
-    // durations would run right up against the art; this holds them off it. Only
+    // durations would run right up against the cover; this holds them off it. Only
     // the tracks pane meets the cover, and only when the cover band is on --
     // floating, the pane keeps the shared inset.
     readonly property int trackArtGutter: root.coverPaneShown ? Math.round(8 * prefs.uiScale) : 0
@@ -728,7 +728,7 @@ Item {
         root.floatGutter, prefs.uiScale)
 
     // Karaoke's cover, when it sits beside the lyrics: as tall as the reading
-    // area, the way the artwork pane looks at full size. It keeps its own 60%
+    // area, the way the cover pane looks at full size. It keeps its own 60%
     // width cap, so on a narrow window the cover gives way rather than squeezing
     // the lyrics into a sliver. The last cap is the one that matters on a small
     // panel: it keeps a readable text column instead of letting that share push
@@ -739,7 +739,7 @@ Item {
         root.karaokeCoverGap, root.karaokeMinTextWidth, prefs.uiScale,
         prefs.karaokeCoverScale)
     // The column karaoke reserves for its side cover, for the same reason album
-    // view does: the words keep their centring while the art changes size.
+    // view does: the words keep their centring while the cover changes size.
     readonly property int karaokeCoverSlot: LayoutMath.featureCoverSlotSize(
         window.width, root.paneHeight, root.karaokeMargin,
         root.karaokeCoverGap, root.karaokeMinTextWidth, prefs.uiScale,
@@ -761,7 +761,7 @@ Item {
     readonly property int coverDecodeBoundWidth: root.coverDecodeBoundEdge
     readonly property int coverDecodeBoundHeight: root.coverDecodeBoundEdge
     // Karaoke's reading surface shares the album view's margin, so both frame
-    // their art the same way. Only the library pane follows Cover padding.
+    // their cover the same way. Only the library pane follows Cover padding.
     readonly property int karaokeMargin: root.readingMargin
     // The words keep their own vertical inset inside that frame: one logical
     // value scaled with the interface, applied to the top and bottom together
@@ -773,7 +773,7 @@ Item {
     readonly property int karaokeCoverGap: Math.round(10 * prefs.uiScale)
     // The side cover's width plus the gap before the text. Reserved as a right
     // margin so the lyrics centre in the room left over, which is what moves
-    // them left rather than letting the art sit on top of a line.
+    // them left rather than letting the cover sit on top of a line.
     readonly property int karaokeTextRightInset: root.karaokeCoverSide
         ? root.karaokeCoverSlot + root.karaokeCoverGap : 0
 
@@ -817,9 +817,10 @@ Item {
         ? Util.alpha(theme.foreground, theme.light ? 0.24 : 0.16)
         : Qt.rgba(1, 1, 1, 0.08)
     // The clock is a detail beside the track. The small clock size uses the
-    // theme's small body token; regular keeps the old body size and fontBody offset.
+    // theme's small body token; regular uses the theme's body size. Artist size
+    // no longer reaches it, so the two type rows stay independent.
     readonly property int stripTimeFontPx: Math.round((
-        prefs.quietTime ? root.themeFont.bodySmall : root.themeFont.body + prefs.fontBody)
+        prefs.quietTime ? root.themeFont.bodySmall : root.themeFont.body)
         * prefs.uiScale)
     // Notice size is measured from the resting look. The find readout uses the
     // stored value outright -- six is where it already sat -- while the reply
@@ -1414,7 +1415,7 @@ Item {
     // changed the room.
     readonly property real lyricsColumnWidth: lyricsLayout.width
     // Karaoke draws its own cover beside or behind the words; album view uses
-    // the shared artwork pane. Karaoke is the only surface that opts out of the
+    // the shared cover pane. Karaoke is the only surface that opts out of the
     // side pane.
     readonly property bool lyricsSideCoverVisible: !root.karaokeView
     readonly property bool karaokeCoverSide: root.karaokeView
@@ -2127,10 +2128,10 @@ Item {
             anchors.fill: parent
             spacing: 0
 
-            // ---- lists + artwork ----
+            // ---- lists + cover ----
             //
             // One region: the three lists, and -- with the cover band on -- the
-            // artwork pane to their right. The lists take the width the pane does
+            // cover pane to their right. The lists take the width the pane does
             // not, and PaneRow is told that width, so its 0.26/0.30 splits are
             // shares of the lists rather than of the whole window.
             Item {
@@ -2240,7 +2241,7 @@ Item {
                     // Karaoke never uses the browser's side pane: its own cover
                     // sits beside the text, behind it, or nowhere, and the column
                     // below reserves the room that placement needs. Album view
-                    // does use the artwork pane, so the words stop where it
+                    // does use the cover pane, so the words stop where it
                     // begins. When the titles share the surface, their width is
                     // given back here before the cover's.
                     width: Math.max(0, parent.width - root.lyricsLeftInset
@@ -2251,7 +2252,7 @@ Item {
                         // A background cover is drawn behind this whole area, so
                         // the opaque ground has to step aside for it. The window's
                         // own colour is still underneath, which keeps the panel
-                        // looking the same when an album has no art.
+                        // looking the same when an album has no cover.
                         visible: !root.karaokeCoverBackground
                         color: theme.background
                     }
@@ -2273,7 +2274,7 @@ Item {
                             ? root.karaokeLyricsMargin : Math.round(24 * prefs.uiScale)
                         // The side cover's column is held back from the text, so
                         // centring happens in the remaining width and the lyrics
-                        // move left as the art appears.
+                        // move left as the cover appears.
                         anchors.rightMargin: (root.karaokeView
                             ? root.karaokeMargin : Math.round(24 * prefs.uiScale))
                             + root.karaokeTextRightInset
@@ -2503,13 +2504,13 @@ Item {
                         : Qt.rgba(1, 1, 1, 0.08)
                 }
 
-                // The artwork pane. A fourth column in the panel's own background,
+                // The cover pane. A fourth column in the panel's own background,
                 // so it reads as a peer of the lists rather than as a footer; ruled
                 // on its inner edge like every other boundary. With no padding the
                 // cover is drawn over that rule and hides the stretch it spans, so
-                // the rule reads as broken exactly where the art is; the CoverArt
+                // the rule reads as broken exactly where the cover is; the CoverArt
                 // item below supplies the cover, so there is still only one
-                // album-art loader and one palette extraction running.
+                // album-cover loader and one palette extraction running.
                 Rectangle {
                     id: coverPane
 
@@ -2528,7 +2529,7 @@ Item {
                         // The same column-separator setting the list rules obey.
                         // With no padding the cover rides over this rule and hides
                         // the stretch it spans, so only the parts above and below
-                        // the art show. Album view has no boundary to draw: its
+                        // the cover show. Album view has no boundary to draw: its
                         // cover floats beside the titles rather than capping a
                         // column.
                         visible: root.coverPaneRule > 0 && !root.albumView
@@ -2559,8 +2560,8 @@ Item {
 
                 // The now-playing strip. Unchanged by the cover-band setting: the
                 // track details stay here, in the footer, whether or not the
-                // artwork pane is showing, so the bar looks the same either way
-                // and the artwork pane holds only the art. Seeker only replaces
+                // cover pane is showing, so the bar looks the same either way
+                // and the cover pane holds only the cover. Seeker only replaces
                 // the whole row with the single anchored bar below.
                 RowLayout {
                     visible: !prefs.stripSeekerOnly
@@ -2793,13 +2794,13 @@ Item {
             }
         }
 
-        // Album art for the current track. Two placements, both computed rather
+        // Album cover for the current track. Two placements, both computed rather
         // than anchored: floating over the tracks pane's lower-right corner by
-        // default, or -- when the cover band is on -- set into the artwork pane,
+        // default, or -- when the cover band is on -- set into the cover pane,
         // flush to its right edge with the optional margin, at the top, middle or
         // bottom of the pane. Nothing is anchored here on purpose -- toggling an
         // anchor to `undefined` does not reliably clear it, so a mode switch could
-        // leave both edges anchored and stretch the art across the window. Plain
+        // leave both edges anchored and stretch the cover across the window. Plain
         // x/y is a value change the layout cannot get stuck on.
         CoverArt {
             id: cover
@@ -2819,13 +2820,13 @@ Item {
             // album, and the colour pass on each cover.
             active: window.visible
             // Karaoke takes the whole width, so the browser's side pane and this
-            // cover's pane placement are hidden there; karaoke shows the art in
+            // cover's pane placement are hidden there; karaoke shows the cover in
             // its own placement instead.
             visible: root.lyricsCoverVisible
             // The cover belongs to the album that is playing, so hiding the panel
             // keeps it rather than re-finding it: re-probing on the next summon
             // walked the candidate list from the top with the placeholder up in
-            // the meantime, which looked like the artwork reloading (and, for a
+            // the meantime, which looked like the cover reloading (and, for a
             // name further down the list, briefly going missing).
             keepCoverWhileHidden: true
             // A background cover is a wash, not a framed picture: no ring, no
@@ -2858,11 +2859,11 @@ Item {
                     : (root.coverPaneShown ? root.paneCoverSize : root.floatingCoverSize))
             height: root.karaokeCoverBackground ? root.karaokeBackgroundBox.height : width
             // The library pane takes its right margin from Cover padding, so the
-            // art reaches the panel edge when it is off and is inset evenly when
+            // cover reaches the panel edge when it is off and is inset evenly when
             // it is on. Album view keeps readingMargin instead, matching karaoke;
             // the floating cover keeps its own gutter. The pane is sized to
-            // include the margin, so the rule stays hidden behind the art on the
-            // inner side. Album view and karaoke centre the art in their fixed
+            // include the margin, so the rule stays hidden behind the cover on the
+            // inner side. Album view and karaoke centre the cover in their fixed
             // slot, so a smaller cover shrinks around its own middle; karaoke's
             // background cover is centred by its box and pushed behind the
             // lyrics with a negative z.
@@ -2933,7 +2934,7 @@ Item {
                 coverBorder: prefs.coverBorder
                 coverBorderWidth: prefs.coverBorderWidth
                 cornerRadiusPx: prefs.coverRoundness
-                // No CD in the corner: a preview with no artwork is better left
+                // No CD in the corner: a preview with no cover is better left
                 // out than standing in a placeholder for an album that has none.
                 placeholder: false
                 fetchCovers: prefs.fetchCovers

@@ -57,7 +57,7 @@ Item {
 
     // The colour and weight of the idle transport glyphs. The colour is
     // foreground blended most of the way to the cover accent, so the speaker
-    // moves with the artwork like its neighbours -- the 0.55 blend factor is the
+    // moves with the cover like its neighbours -- the 0.55 blend factor is the
     // transport buttons' own, so the hue matches exactly.
     //
     // The alpha is a different number and has to track the transport's: each

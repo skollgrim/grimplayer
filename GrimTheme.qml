@@ -26,7 +26,7 @@ QtObject {
     id: root
 
     // null means "the theme's own colours", which is what shows whenever
-    // adaptive colouring is off or there is no artwork to read.
+    // adaptive colouring is off or there is no cover to read.
     property var override: null
 
     // Derived palettes keyed by the cover's resolved source. An album visited
@@ -104,7 +104,7 @@ QtObject {
 
     // The live theme tokens, handed to the derivation as its fallback. Derive
     // reads only the urgent token from it -- a colourless sleeve makes its own
-    // neutral accent and the other tokens come from the artwork -- and the panel
+    // neutral accent and the other tokens come from the cover -- and the panel
     // takes that token live rather than from the returned palette (see urgent).
     // Read fresh each time rather than captured, so a theme switch is picked up.
     function themeTokens() {

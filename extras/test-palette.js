@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Exercises the album-art palette maths without a running shell:
+// Exercises the album-cover palette maths without a running shell:
 //   node extras/test-palette.js
 "use strict"
 

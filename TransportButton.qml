@@ -137,7 +137,7 @@ Item {
         //
         // The paths are authored on a 24x24 grid in the Shape's own coordinates,
         // and PathSvg does not scale them to the Shape's box, so the box stays
-        // 24x24 and is scaled to the glyph size: the artwork fills it exactly and
+        // 24x24 and is scaled to the glyph size: the cover fills it exactly and
         // stays centred at any icon size.
         Item {
             anchors.centerIn: parent
@@ -177,7 +177,7 @@ Item {
     // than the album if you already knew the convention.
     //
     // Sized from iconSize rather than uiScale, unlike the glyph, so it keeps its
-    // proportion to the button and clears the artwork by the same margin at every
+    // proportion to the button and clears the cover by the same margin at every
     // icon size.
     Text {
         visible: root.modeBadge !== ""

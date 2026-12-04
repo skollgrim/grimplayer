@@ -74,7 +74,7 @@ Item {
     property string playingMarker: "both"
 
     // Extra right inset the panel hands the tracks pane, so its rows keep clear of
-    // the artwork when the cover band is on. Only the tracks pane is set; the other
+    // the cover when the cover band is on. Only the tracks pane is set; the other
     // two keep the shared inset.
     property int trackArtGutter: 0
 
@@ -259,7 +259,7 @@ Item {
             sublabel: root.trackSublabel
             isCurrent: root.isCurrent
             emptyText: root.emptyTracksText
-            // The one pane that ends against the artwork pane; held off it so the
+            // The one pane that ends against the cover pane; held off it so the
             // durations do not crowd the cover.
             rightGutter: root.trackArtGutter
             onActivated: function (index) { root.trackActivated(index) }

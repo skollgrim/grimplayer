@@ -1,4 +1,4 @@
-// Colour maths for the album-art palette.
+// Colour maths for the album-cover palette.
 //
 // Everything here is pure: colours in, hex strings out. Kept out of
 // GrimTheme.qml because the arithmetic -- OKLCH conversion, gamut mapping, the
@@ -288,7 +288,7 @@ function pickAccent(cs, light, bg) {
 
 // Derive a full panel palette from the quantized cover colours.
 //
-// Everything here is read from the artwork. The live theme is consulted for one
+// Everything here is read from the cover. The live theme is consulted for one
 // thing only -- the alert colour, which stays semantic rather than following a
 // sleeve -- and never for a hue, so a colourless cover cannot inherit the
 // theme's blue.

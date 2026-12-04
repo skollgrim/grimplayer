@@ -25,7 +25,7 @@ check("centeredOffset: centres what fits, pins what does not", () => {
     assert.equal(Layout.centeredOffset(null, undefined), 0)
 })
 
-// ---- artwork share ----
+// ---- cover share ----
 
 check("coverScalePct: auto reads the placement, pinned reads the setting", () => {
     assert.equal(Layout.coverScalePct("auto", true, 60), 100)
@@ -52,7 +52,7 @@ check("browserListMinWidth: the old 40% until a readable maximum", () => {
 
 check("albumCoverSize: shares karaoke's fit at the same scale", () => {
     // Both views centre the same square with the same margin, so equal settings
-    // now land the art in the same spot instead of at two different y positions.
+    // now land the cover in the same spot instead of at two different y positions.
     assert.equal(Layout.albumCoverSize(1200, 700, 40, 10, 200, 1), 620)
     assert.equal(Layout.albumCoverSize(1200, 700, 40, 10, 200, 1),
         Layout.karaokeCoverSize(1200, 700, 40, 10, 200, 1))
@@ -73,7 +73,7 @@ check("albumCoverSize: a cramped window still gets the floor", () => {
     assert.equal(Layout.albumCoverSize(300, 700, 40, 10, 200, 1.5), 72)
 })
 
-check("albumCoverSize: the scale holds the art back from the natural fit", () => {
+check("albumCoverSize: the scale holds the cover back from the natural fit", () => {
     // natural fit 620: 50% is 310, 25% is 155; an omitted scale still means 100%
     assert.equal(Layout.albumCoverSize(1200, 700, 40, 10, 200, 1, 50), 310)
     assert.equal(Layout.albumCoverSize(1200, 700, 40, 10, 200, 1, 25), 155)
@@ -91,7 +91,7 @@ check("albumCoverSize: above 100 grows but keeps the companion room", () => {
 })
 
 check("featureCoverSlotSize: shrinking keeps the natural slot", () => {
-    // The companion column and the art's centre hold still below 100%, so the
+    // The companion column and the cover's centre hold still below 100%, so the
     // slot stays at the natural fit while the cover shrinks inside it.
     assert.equal(Layout.featureCoverSlotSize(1200, 700, 40, 10, 200, 1, 100), 620)
     assert.equal(Layout.featureCoverSlotSize(1200, 700, 40, 10, 200, 1, 50), 620)
@@ -105,7 +105,7 @@ check("featureCoverSlotSize: growing past 100 takes the spare room", () => {
     assert.equal(Layout.featureCoverSlotSize(1200, 700, 40, 10, 200, 1, 150), 620)
 })
 
-check("featureCoverX: the art's centre stays in the slot", () => {
+check("featureCoverX: the cover's centre stays in the slot", () => {
     // At 100% the cover still runs flush to the reading margin.
     assert.equal(Layout.featureCoverX(1200, 620, 620, 40), 540)
     // Half size moves both edges in by the same quarter-slot.
@@ -178,7 +178,7 @@ check("paneCoverSize: the shared right gutter holds the cover off the edge", () 
 
 check("paneCoverSize: a very large window stops at the readable list maximum", () => {
     // 40% would be 1200, but the lists hold at 680 and the gutter at 40,
-    // leaving 2280 for the art.
+    // leaving 2280 for the cover.
     assert.equal(Layout.paneCoverSize(pane({
         windowWidth: 3000, heroCover: 2600, edgeGap: 40
     })), 2280)
@@ -276,7 +276,7 @@ check("karaokeCoverSize: never below the scaled floor", () => {
     assert.equal(Layout.karaokeCoverSize(756, 100, 40, 10, 200, 2), 96)
 })
 
-check("karaokeCoverSize: the scale holds the art back from the natural fit", () => {
+check("karaokeCoverSize: the scale holds the cover back from the natural fit", () => {
     // natural fit 454: 50% is 227; an omitted scale still means 100%
     assert.equal(Layout.karaokeCoverSize(756, 826, 40, 10, 200, 1), 454)
     assert.equal(Layout.karaokeCoverSize(756, 826, 40, 10, 200, 1, 50), 227)
@@ -359,7 +359,7 @@ check("companionTrackWidth: the band scales with the interface", () => {
     })), 0)
 })
 
-// ---- auto-hide of the artwork pane ----
+// ---- auto-hide of the cover pane ----
 
 const band = (over) => Object.assign({
     mode: "auto", width: 1000, windowWidth: 1000, uiScale: 1,

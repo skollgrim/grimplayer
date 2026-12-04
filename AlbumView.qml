@@ -65,7 +65,7 @@ Item {
     // Where the caption sits. "titles" keeps it directly above the centred
     // titles as one block, so it moves with the album's length. "top" pins it to
     // the top of the column at the reading margin, where it holds still and
-    // lines up with the artwork's frame; the titles then centre in the room it
+    // lines up with the cover's frame; the titles then centre in the room it
     // leaves. The panel supplies the margin so the two surfaces use one frame.
     property string infoPlace: "titles"
     property int infoTop: 0

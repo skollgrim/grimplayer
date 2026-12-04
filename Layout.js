@@ -1,4 +1,4 @@
-// The cover's geometry: how big it is in each placement, where the artwork
+// The cover's geometry: how big it is in each placement, where the cover
 // pane sits, the window inset the threshold is measured against, and the
 // hyprctl readings that feed the inset.
 //
@@ -21,7 +21,7 @@ function centeredOffset(parentHeight, contentHeight) {
     return Math.max(0, Math.round((asNumber(parentHeight) - asNumber(contentHeight)) / 2))
 }
 
-// The share of the pane region the art takes. In auto mode the placement the
+// The share of the pane region the cover takes. In auto mode the placement the
 // compositor chose picks the size; with the pane pinned on or off the stored
 // cover-size setting is in charge.
 function coverScalePct(mode, band, scale) {
@@ -36,10 +36,10 @@ function heroCover(paneHeight, scalePct, uiScale) {
         Math.round(asNumber(paneHeight) * asNumber(scalePct) / 100))
 }
 
-// Width the three lists keep beside the artwork pane. Up to a readable maximum
+// Width the three lists keep beside the cover pane. Up to a readable maximum
 // it is the old 40% of the window, so a small panel behaves exactly as before.
 // Past that the lists stop growing and the cover may take the whole pane height:
-// on a large, tall window a fixed 40% would hold the art short of the top and the
+// on a large, tall window a fixed 40% would hold the cover short of the top and the
 // strip even though there is plenty of room for both.
 function browserListMinWidth(windowWidth, uiScale) {
     var ui = asNumber(uiScale) || 1
@@ -65,7 +65,7 @@ function featureCoverSize(paneHeight, windowWidth, margin, gap, minCompanionWidt
 }
 
 // Album view follows karaoke's fit rather than keeping its own 50%/list-room
-// rule: at the same 100% setting the art was a different size and sat at a
+// rule: at the same 100% setting the cover was a different size and sat at a
 // different y, which read as the cover jumping when switching views.
 function albumCoverSize(windowWidth, paneHeight, margin, gap, minCompanionWidth, uiScale, scalePct) {
     return featureCoverSize(paneHeight, windowWidth, margin, gap,
@@ -73,9 +73,9 @@ function albumCoverSize(windowWidth, paneHeight, margin, gap, minCompanionWidth,
 }
 
 // The width a feature view reserves beside the companion column. Below 100% it
-// is the cover's natural fit: shrinking the art then changes only the art, so
+// is the cover's natural fit: shrinking the cover then changes only the cover, so
 // the titles or lyrics keep their width and the cover's centre stays put. Above
-// 100% the art has been let into the room the companion can spare, so the slot
+// 100% the cover has been let into the room the companion can spare, so the slot
 // grows with it and the layout moves exactly as it did before.
 function featureCoverSlotSize(windowWidth, paneHeight, margin, gap, minCompanionWidth, uiScale, scalePct) {
     var natural = featureCoverSize(paneHeight, windowWidth, margin, gap,
@@ -86,7 +86,7 @@ function featureCoverSlotSize(windowWidth, paneHeight, margin, gap, minCompanion
 }
 
 // Centres a framed cover in that slot. The slot is measured from the right edge
-// of the reading frame, so its centre -- and the art's -- holds still while the
+// of the reading frame, so its centre -- and the cover's -- holds still while the
 // size changes.
 function featureCoverX(windowWidth, slotWidth, coverWidth, rightGap) {
     var center = asNumber(windowWidth) - asNumber(rightGap)
@@ -94,7 +94,7 @@ function featureCoverX(windowWidth, slotWidth, coverWidth, rightGap) {
     return Math.round(center - asNumber(coverWidth) / 2)
 }
 
-// The right-hand margin of the artwork pane. It comes from the same padding
+// The right-hand margin of the cover pane. It comes from the same padding
 // setting as the other edges: off is flush with the panel, on uses the same
 // inset as the top, bottom and inner edge. A fixed extra gutter made the cover
 // stop short of the edge by an amount that only made sense on one monitor.
@@ -102,7 +102,7 @@ function paneCoverRightGap(padded, pad) {
     return padded ? Math.max(0, asNumber(pad)) : 0
 }
 
-// Album view frames the art as a feature, so it keeps the same right margin as
+// Album view frames the cover as a feature, so it keeps the same right margin as
 // the karaoke reading surface instead of running flush with the library pane.
 // The browser's edge alone follows Cover padding.
 function coverPaneEdgeGap(options) {
@@ -134,7 +134,7 @@ function paneCoverSize(options) {
         Math.min(asNumber(o.heroCover), maxCover))
 }
 
-// Width of the artwork pane: the cover, its right margin, and -- when padding
+// Width of the cover pane: the cover, its right margin, and -- when padding
 // is on -- the inner margin plus the rule. With padding off the cover meets both
 // the divider and the panel edge, riding over the rule with no strip reserved.
 // Album view never reserves the rule: its pane sits beside the centred column.
@@ -173,7 +173,7 @@ function floatingCoverSize(hero, windowWidth, paneHeight, gutter, uiScale) {
 
 // Karaoke's cover beside the lyrics uses the shared feature fit. The height is
 // the reading pane, not the whole window, so showing the footer for the session
-// with Alt+P shrinks the art with the rest of the pane instead of overflowing it.
+// with Alt+P shrinks the cover with the rest of the pane instead of overflowing it.
 function karaokeCoverSize(windowWidth, paneHeight, margin, gap, minTextWidth, uiScale, scalePct) {
     return featureCoverSize(paneHeight, windowWidth, margin, gap,
         minTextWidth, uiScale, scalePct)
@@ -263,7 +263,7 @@ function companionTrackWidth(options) {
     return Math.max(min, Math.min(max, Math.round(content * 0.34), room))
 }
 
-// Whether the artwork pane is showing. Auto hides it on a narrow window so the
+// Whether the cover pane is showing. Auto hides it on a narrow window so the
 // three-pane layout stays usable, and keeps it while the screen's frame is
 // still unknown rather than flickering it away for the frame before the
 // compositor answers. A few pixels of slack cover the compositor's own
@@ -322,7 +322,7 @@ function windowInset(gap, border, logicalWidth, physicalWidth) {
 //
 // hyprctl's JSON, reduced to the few numbers the layout needs. These are string
 // parsing rather than geometry, but they are the *input* to windowInset and the
-// artwork threshold, and they fail in quiet ways (a missing hyprctl, Hyprland
+// cover threshold, and they fail in quiet ways (a missing hyprctl, Hyprland
 // not running, a CSS-shaped option), so they are kept pure and tested beside
 // the geometry they feed instead of in a binding only a live shell can reach.
 

@@ -111,7 +111,7 @@ Item {
 
     // The right inset of the row content -- the label, the sublabel and the row
     // hairline all share it. A gutter rides on top of the base inset so a pane
-    // that ends against the artwork (the tracks pane, when the cover band is on)
+    // that ends against the cover (the tracks pane, when the cover band is on)
     // can keep its duration clear of the cover.
     property int rightGutter: 0
     readonly property int rowRightMargin: Math.round(12 * root.uiScale) + root.rightGutter

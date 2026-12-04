@@ -265,26 +265,46 @@ TestCase {
         compare(config.stripSeparator, false, "an invalid value should be ignored")
     }
 
-    // The two remaining strip refinements share the separator's treatment: each
-    // starts on, each can be switched off, and each ignores a stored value the
-    // row does not offer. The time one is a plain size choice now.
-    function test_strip_refinements_start_on_and_round_trip() {
+    // Progress inline shares the separator's treatment: it starts on, can be
+    // switched off, and ignores a stored value the row does not offer.
+    function test_progress_inline_starts_on_and_round_trips() {
+        var key = "progressInline"
+        compare(config.codeDefaults[key], true, key + " does not start on")
+        compare(config.valueFor(entryFor(key)), true, key + " is not on")
+        var off = {}
+        off[key] = false
+        config.applyStored(off)
+        compare(config.valueFor(entryFor(key)), false, key + " did not switch off")
+        var bad = {}
+        bad[key] = "nope"
+        config.applyStored(bad)
+        compare(config.valueFor(entryFor(key)), false,
+            key + " accepted a value it does not offer")
+    }
+
+    // The strip's type is three independent sizes. Track and artist are theme
+    // offsets; the clock is the small/regular choice, and it sits directly after
+    // Artist size rather than among the progress rows.
+    function test_strip_type_rows_are_named_and_grouped() {
+        compare(entryFor("fontTitle").label, "Track size")
+        compare(entryFor("fontBody").label, "Artist size")
         compare(entryFor("quietTime").label, "Time size")
-        var keys = ["progressInline", "quietTime"]
-        for (var i = 0; i < keys.length; i++) {
-            var key = keys[i]
-            compare(config.codeDefaults[key], true, key + " does not start on")
-            compare(config.valueFor(entryFor(key)), true, key + " is not on")
-            var off = {}
-            off[key] = false
-            config.applyStored(off)
-            compare(config.valueFor(entryFor(key)), false, key + " did not switch off")
-            var bad = {}
-            bad[key] = "nope"
-            config.applyStored(bad)
-            compare(config.valueFor(entryFor(key)), false,
-                key + " accepted a value it does not offer")
-        }
+        var keys = config.arranged().map(function (e) { return e.key })
+        compare(keys.indexOf("quietTime"), keys.indexOf("fontBody") + 1,
+            "Time size should follow Artist size")
+    }
+
+    // The clock choice still starts on (Small), switches off (Regular), and
+    // ignores a value it does not offer.
+    function test_time_size_starts_small_and_round_trips() {
+        var key = "quietTime"
+        compare(config.codeDefaults[key], true, key + " does not start on")
+        compare(config.valueFor(entryFor(key)), true, key + " is not on")
+        config.applyStored({ quietTime: false })
+        compare(config.valueFor(entryFor(key)), false, key + " did not switch off")
+        config.applyStored({ quietTime: "nope" })
+        compare(config.valueFor(entryFor(key)), false,
+            key + " accepted a value it does not offer")
     }
 
     // With the seek as the edge there is no in-strip bar to stack, so the row

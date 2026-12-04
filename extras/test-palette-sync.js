@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Exercises the palette-selection rules that GrimPlayer.syncTheme() used to
-// hold inline: the cache hit, the cover race guard and the no-art fallback.
+// hold inline: the cache hit, the cover race guard and the no-cover fallback.
 //   node extras/test-palette-sync.js
 "use strict"
 
@@ -21,7 +21,7 @@ function check(name, fn) {
     }
 }
 
-// A cover mid-probe: artwork exists, the quantizer still holds the previous
+// A cover mid-probe: cover exists, the quantizer still holds the previous
 // album's colours (note the source), and nothing has been cached yet.
 function state(overrides) {
     return Object.assign({
@@ -66,12 +66,12 @@ check("the race guard also holds when the palette is empty", () => {
         Sync.HOLD)
 })
 
-check("a cover with no artwork at all resets", () => {
+check("a cover with no image at all resets", () => {
     assert.equal(Sync.pick(state({ hasArt: false, paletteSize: 0, noArt: true }),
         "file:///new.jpg", null).action, Sync.RESET)
 })
 
-check("a cover with no artwork resets even with stale colours held", () => {
+check("a cover with no image resets even with stale colours held", () => {
     assert.equal(Sync.pick(state({ noArt: true }), "file:///new.jpg", null).action,
         Sync.RESET)
 })
@@ -90,7 +90,7 @@ check("an unresolved source keeps empty quantizer colours (legacy match)", () =>
         Sync.HOLD)
 })
 
-check("a finished no-art probe outranks the cache", () => {
+check("a finished no-cover probe outranks the cache", () => {
     // Adaptive off beats everything; so does a cover walk that finished with
     // nothing, even when the source still names the previous album and that
     // album's palette is cached.

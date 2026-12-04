@@ -1,4 +1,4 @@
-// Where the artwork pulled out of a file is cached, and how its name is derived.
+// Where the cover pulled out of a file is cached, and how its name is derived.
 //
 // The name has to be agreed on by two places that never talk to each other: the
 // reader, CoverArt.qml, which writes the extraction and then loads it, and the
@@ -18,7 +18,7 @@
 // costs nothing for pure functions.
 
 // FNV-1a. Only has to be stable and well spread, not cryptographic: a collision
-// would mean one album showing another's artwork, which is vanishingly unlikely
+// would mean one album showing another's cover, which is vanishingly unlikely
 // at this scale and no worse than the filename collisions the probe already
 // tolerates. A readable album-directory name would not do -- the names contain
 // slashes and characters the filesystem treats specially.
@@ -54,14 +54,14 @@ function onlineFileName(dir) {
 
 // The album directory a library-relative path belongs to. One implementation,
 // because two components key their caches on it and a second copy is a bug: the
-// reader, CoverArt.qml, decides where to look for artwork, and the writer,
+// reader, CoverArt.qml, decides where to look for cover, and the writer,
 // GrimPlayerMpd.qml, decides which cache entry an override or a cover removal
 // addresses -- they have to agree on the string.
 //
 // Two shapes need care. A cue album is presented by MPD as one virtual track per
 // song under "<dir>/<album>.cue/trackNNNN", a directory that does not exist; the
 // fold back onto the cue file's own path gives the real album directory, so the
-// artwork beside the cue and its audio is found. And a track sitting directly in
+// cover beside the cue and its audio is found. And a track sitting directly in
 // the music root has no directory to name, so it is keyed on "." -- a real,
 // distinguishable place rather than the empty string, which every caller reads
 // as "no album" and refuses to store anything under.
