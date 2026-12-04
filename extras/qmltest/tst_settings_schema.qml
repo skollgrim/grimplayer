@@ -171,8 +171,8 @@ TestCase {
             seekThickness: "nowPlaying", stripTopGap: "nowPlaying",
             showNowPlayingBar: "nowPlaying",
             iconSize: "nowPlaying", fontTitle: "nowPlaying",
-            fontBody: "nowPlaying", stripSeparator: "nowPlaying", stripSeekEdge: "nowPlaying",
-            stripSeekerOnly: "nowPlaying", progressInline: "nowPlaying", quietTime: "nowPlaying",
+            fontBody: "nowPlaying", stripSeparator: "nowPlaying", seekerStyle: "nowPlaying",
+            progressInline: "nowPlaying", quietTime: "nowPlaying",
             coverRoundness: "cover",
             coverGlow: "cover",
             coverBandMode: "library", coverBandAlign: "library",
@@ -320,54 +320,95 @@ TestCase {
         compare(config.valueFor(e), false, "the stored choice should come back")
     }
 
-    // The bolder boundary starts off so the quiet strip is still the resting
-    // look, but it persists like every other switch once chosen.
-    function test_seek_edge_starts_off_and_round_trips() {
-        var e = entryFor("stripSeekEdge")
-        compare(e.label, "Seeker as edge")
-        compare(config.codeDefaults.stripSeekEdge, false)
+    // One row expresses the three seeker styles over the two stored switches.
+    // It rests on Bar, and choosing Edge or Only writes the same booleans the
+    // key and an older file use.
+    function test_seeker_style_starts_as_bar_and_round_trips() {
+        var e = entryFor("seekerStyle")
+        compare(e.label, "Seeker style")
+        compare(config.codeDefaults.seekerStyle, "bar")
+        compare(config.valueFor(e), "bar")
         compare(config.stripSeekEdge, false)
-        config.applyStored({ stripSeekEdge: true })
+        compare(config.stripSeekerOnly, false)
+        config.assign(e, "edge")
+        compare(config.valueFor(e), "edge")
         compare(config.stripSeekEdge, true)
-        config.applyStored({ stripSeekEdge: "nope" })
-        compare(config.stripSeekEdge, true, "an invalid value should be ignored")
+        compare(config.stripSeekerOnly, false)
+        config.assign(e, "only")
+        compare(config.valueFor(e), "only")
+        compare(config.stripSeekerOnly, true)
+        compare(config.stripSeekEdge, true, "Only keeps the edge choice underneath")
+        config.assign(e, "bar")
+        compare(config.valueFor(e), "bar")
+        compare(config.stripSeekEdge, false)
+        compare(config.stripSeekerOnly, false)
+        config.applyStored({ seekerStyle: "nope" })
+        compare(config.valueFor(e), "bar", "a stray derived value is ignored")
     }
 
-    // The reduced footer is its own switch, not a flavour of Seeker as edge.
-    // It starts off, persists, and stands the separator and top pad down without
-    // touching either stored choice.
-    function test_seeker_only_starts_off_and_suppresses_strip_details() {
+    // Files written before the row was combined still carry the switches. They
+    // load as booleans, so an existing Edge or Only choice survives the change.
+    function test_seeker_style_old_switches_still_load() {
         config.reset()
-        var e = entryFor("stripSeekerOnly")
-        compare(e.label, "Seeker only")
-        compare(config.codeDefaults.stripSeekerOnly, false)
-        compare(config.stripSeekerOnly, false)
+        config.applyStored({ stripSeekEdge: true, stripSeekerOnly: false })
+        compare(config.valueFor(entryFor("seekerStyle")), "edge")
+        config.applyStored({ stripSeekerOnly: true })
+        compare(config.valueFor(entryFor("seekerStyle")), "only")
+        config.applyStored({ stripSeekerOnly: false })
+        compare(config.valueFor(entryFor("seekerStyle")), "edge",
+            "the edge choice is still underneath Only")
+        config.applyStored({ stripSeekEdge: "nope" })
+        compare(config.valueFor(entryFor("seekerStyle")), "edge",
+            "an invalid boolean is ignored")
+    }
+
+    // Only stands the separator and top pad down without touching their stored
+    // choices. The height row is a sibling of the style, not a child of Only,
+    // and stays editable in every style.
+    function test_seeker_style_only_suppresses_strip_details() {
+        config.reset()
+        var e = entryFor("seekerStyle")
         config.applyStored({ stripSeekerOnly: true, stripSeparator: true,
             stripTopGap: 10, stripSeekEdge: true })
-        compare(config.stripSeekerOnly, true)
+        compare(config.valueFor(e), "only")
         compare(config.stripSeparator, true, "the separator choice is kept")
         compare(config.stripTopGap, 10, "the top gap choice is kept")
         compare(config.stripSeekEdge, true, "the edge choice is independent")
         var height = entryFor("seekThickness")
-        verify(config.isActive(height), "the pure bar's height stays editable")
-        compare(height.orderAfter, "stripSeekerOnly",
-            "the height row sits under the switch that uses it")
+        verify(config.isActive(height), "the seeker height stays editable")
+        verify(height.orderAfter === undefined,
+            "the height is a sibling, not a child of a style")
         var rows = config.sectionLists.nowPlaying
-        verify(rows.indexOf(entryFor("stripSeekerOnly"))
-            < rows.indexOf(height), "the height follows its switch")
+        verify(rows.indexOf(entryFor("seekerStyle"))
+            < rows.indexOf(entryFor("progressInline")), "progress follows style")
+        verify(rows.indexOf(entryFor("progressInline"))
+            < rows.indexOf(height), "height follows progress")
         verify(!config.isActive(entryFor("stripSeparator")),
-            "the separator has nothing to draw under Seeker only")
+            "the separator has nothing to draw under Only")
         verify(!config.isActive(entryFor("stripTopGap")),
             "the top gap would leave an empty band")
-        config.applyStored({ stripSeekerOnly: "nope" })
-        compare(config.stripSeekerOnly, true, "an invalid value should be ignored")
         config.applyStored({ stripSeekerOnly: false })
         verify(config.isActive(entryFor("stripSeparator")))
         verify(config.isActive(entryFor("stripTopGap")))
     }
 
-    // Seeker only owns the whole band, so it neither forces nor follows the
-    // in-strip clock arrangement; the stored choice comes back unchanged.
+    // The Alt+Shift+P helper flips Only while remembering the style beneath it,
+    // so toggling off returns to Edge or Bar rather than always to Bar.
+    function test_toggle_seeker_only_restores_the_previous_style() {
+        config.reset()
+        config.applyStored({ stripSeekEdge: true })
+        var e = config.toggleSeekerOnly()
+        compare(config.valueFor(e), "only")
+        e = config.toggleSeekerOnly()
+        compare(config.valueFor(e), "edge")
+        config.applyStored({ stripSeekEdge: false })
+        config.toggleSeekerOnly()
+        e = config.toggleSeekerOnly()
+        compare(config.valueFor(e), "bar")
+    }
+
+    // Only owns the whole band, so it neither forces nor follows the in-strip
+    // clock arrangement; the stored choice comes back unchanged.
     function test_seeker_only_leaves_inline_progress_alone() {
         config.reset()
         config.applyStored({ stripSeekerOnly: true, progressInline: false })

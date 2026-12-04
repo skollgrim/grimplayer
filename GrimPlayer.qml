@@ -2561,8 +2561,8 @@ Item {
                 // The now-playing strip. Unchanged by the cover-band setting: the
                 // track details stay here, in the footer, whether or not the
                 // cover pane is showing, so the bar looks the same either way
-                // and the cover pane holds only the cover. Seeker only replaces
-                // the whole row with the single anchored bar below.
+                // and the cover pane holds only the cover. Only replaces the
+                // whole row with the single anchored bar below.
                 RowLayout {
                     visible: !prefs.stripSeekerOnly
                     anchors.fill: parent
@@ -2772,8 +2772,8 @@ Item {
 
                 // The reduced footer: no title, clocks, transport or hairline --
                 // just the progress fill, square and flush on all four sides.
-                // It is separate from Seeker as edge; when both are on this one
-                // wins visually and the other waits unchanged underneath.
+                // It is the Only style; while it is chosen, Edge waits unchanged
+                // underneath and returns when Only is switched off.
                 SeekBar {
                     objectName: "seekerOnlyBar"
                     anchors.fill: parent
@@ -3749,19 +3749,19 @@ Item {
         else root.cycleSetting("showNowPlayingBar", 1)
     }
 
-    // Alt+Shift+P: Seeker only. It is a saved switch, so the key cycles it the way
-    // Alt+P cycles the footer rather than flipping a session flag: the reader
-    // who reaches for the key wants the bar that way next time too. A readout
-    // names the state because the result can be a 3px band, which is easy to
-    // miss at the bottom of a dark panel. Karaoke hides the bar, so there the
-    // switch still flips but the readout says why nothing moved on screen.
+    // Alt+Shift+P: Seeker style's Only state. The card row is the writer, so the
+    // two stored switches stay in step; leaving Only restores the Bar or Edge
+    // choice kept underneath. The result can be a 3px band, which is easy to
+    // miss at the bottom of a dark panel, so a readout names the style. Karaoke
+    // hides the bar, so there the switch still flips but the readout says why
+    // nothing moved on screen.
     function toggleSeekerOnly() {
-        var e = root.cycleSetting("stripSeekerOnly", 1)
+        var e = prefs ? prefs.toggleSeekerOnly() : null
         if (!e) return
         var state = root.settingText(e)
         root.showTransportNotice(root.karaokeView
-            ? "Seeker only: " + state + " — shows in the bar"
-            : "Seeker only: " + state)
+            ? "Seeker style: " + state + " — shows in the bar"
+            : "Seeker style: " + state)
     }
 
     // Alt+= / Alt+-: the text size of the view on screen -- the shared word

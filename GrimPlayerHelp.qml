@@ -129,7 +129,7 @@ Item {
                 { keys: "Alb  Art  Lib", action: "Shuffle pool: album, artist, whole library" },
                 { keys: "A   S", action: "Repeat: album, song" },
                 { keys: "Alt + P", action: "Now playing bar — toggle the footer; karaoke starts without it and toggles for that session only" },
-                { keys: "Alt + Shift + P", action: "Seeker only — reduce the bar to one seek bar; saved for next time" }
+                { keys: "Alt + Shift + P", action: "Seeker style: Only — reduce the bar to one seek bar; saved for next time" }
             ]
         },
         {

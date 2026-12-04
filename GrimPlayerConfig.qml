@@ -149,6 +149,14 @@ Item {
         // restores the stacked seek and `elapsed / total` line.
         property bool progressInline: true
 
+        // The card's single Seeker style row, derived from the two stored
+        // switches above. It is never persisted: existing files keep their
+        // booleans, and Alt+Shift+P writes through the same row. Choosing Only
+        // leaves the edge choice underneath alone, so toggling it off returns
+        // to Edge or Bar.
+        readonly property string seekerStyle: stripSeekerOnly ? "only"
+            : (stripSeekEdge ? "edge" : "bar")
+
         // The clock is a detail beside the track, not a second artist line. On,
         // it uses the theme's small body size; off restores the older body size
         // shared with the artist.
@@ -788,6 +796,10 @@ Item {
             var current = store[k]
             var entry = root.entryFor(k)
             if (entry) {
+                // The Seeker style row is derived from two stored switches, so
+                // it has no property of its own in the file. Its writer is the
+                // row itself; a stray value in a hand-edited file is ignored.
+                if (entry.derived) continue
                 // A free-text row has no rungs to check against. Its own
                 // normaliser decides: an absolute path (with ~ expanded and a
                 // trailing slash dropped) is accepted, anything else leaves the
@@ -832,8 +844,15 @@ Item {
                 if (accepted) store[k] = v
                 continue
             }
-            // No settings row: only the repeat and shuffle modes, whose values
-            // are checked by range rather than against an options list.
+            // No settings row: the repeat and shuffle modes, whose values are
+            // checked by range, and the two switches behind Seeker style. Files
+            // written before that row was combined still carry the switches, so
+            // keeping them boolean preserves an existing choice.
+            if ((k === "stripSeekEdge" || k === "stripSeekerOnly")
+                    && typeof v === "boolean") {
+                store[k] = v
+                continue
+            }
             if (k === "repeatMode" && typeof v === "number")
                 store[k] = Math.max(0, Math.min(2, Math.round(v)))
             else if (k === "shuffleMode" && typeof v === "number")
@@ -1352,60 +1371,64 @@ Item {
             key: "stripSeparator",
             section: "nowPlaying",
             label: "Strip separator",
-            hint: "Draw a quiet hairline above the now-playing strip in the pane rule colour; Seeker only stands it down without forgetting it",
+            hint: "Draw a quiet hairline above the now-playing strip in the pane rule colour; Only stands it down without forgetting it",
             options: [false, true],
             dependsOn: function () { return !store.stripSeekerOnly }
         },
         {
-            key: "stripSeekEdge",
+            key: "seekerStyle",
             section: "nowPlaying",
-            label: "Seeker as edge",
-            hint: "Use the seek bar as the strip's full-width top boundary instead of a separate hairline",
-            options: [false, true],
+            label: "Seeker style",
+            hint: "Where the seek bar sits: above the transport, as the strip's top edge, or filling the whole strip; Alt+Shift+P toggles Only",
+            options: ["bar", "edge", "only"],
+            // One row over the two stored switches, so an existing file and the
+            // Alt+Shift+P toggle keep working. Choosing Only leaves the edge
+            // choice underneath alone, so toggling it off returns to Edge or Bar.
+            get: function () {
+                return store.stripSeekerOnly ? "only"
+                    : (store.stripSeekEdge ? "edge" : "bar")
+            },
+            set: function (v) {
+                store.stripSeekerOnly = v === "only"
+                if (v !== "only") store.stripSeekEdge = v === "edge"
+            },
+            derived: true,
             orderAfter: "stripSeparator"
-        },
-        {
-            key: "stripSeekerOnly",
-            section: "nowPlaying",
-            label: "Seeker only",
-            hint: "Reduce the now-playing bar to a square seek bar filling the strip at Seeker height; Alt+Shift+P toggles it, and the separator and top gap stand down while it is on",
-            options: [false, true]
         },
         {
             key: "progressInline",
             section: "nowPlaying",
             label: "Inline progress",
-            hint: "Put elapsed, seek and total on one row and trim the strip to fit. Seeker as edge holds this on",
+            hint: "Put elapsed, seek and total on one row and trim the strip to fit; used when the seeker is the bar, and held on while it is the edge",
             options: [false, true],
             // The stored value survives, but the card reads On and refuses edits
             // while the seeker is the edge: there is no in-strip bar to stack.
+            // Only owns the whole band and ignores this choice, but the stored
+            // value stays editable for when the bar returns.
             get: function () { return root.progressInline },
             set: function (v) { if (!store.stripSeekEdge) store.progressInline = v },
-            dependsOn: function () { return !store.stripSeekEdge },
-            after: "stripSeekEdge"
+            dependsOn: function () { return !store.stripSeekEdge }
         },
         {
             key: "seekThickness",
             section: "nowPlaying",
             label: "Seeker height",
-            hint: "How thick the bar above the transport is drawn; Seeker only uses the same height for its full-strip bar",
+            hint: "How thick the seek bar is drawn; Bar, Edge and Only all use this height",
             // Rungs up to 25: the bar is a thin strip by default, and 9 is the
             // bottom of the useful range rather than its top. Five rungs above
-            // the old 15px ceiling give Seeker only a genuinely tall band too.
-            // The bar's slot and the strip both grow with it (see SeekBar and
+            // the old 15px ceiling give Only a genuinely tall band too. The
+            // bar's slot and the strip both grow with it (see SeekBar and
             // LayoutMath.stripHeight), so a thicker bar takes more room rather
-            // than crowding the title. The row sits under Seeker only so its
-            // height is easy to find there; orderAfter keeps the sibling
-            // alignment because it is not a child the toggle switches off.
+            // than crowding the title. The row is a sibling of Seeker style,
+            // because the same rung sizes all three arrangements.
             options: [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25],
-            orderAfter: "stripSeekerOnly",
             format: function (v) { return v + " px" }
         },
         {
             key: "stripTopGap",
             section: "nowPlaying",
             label: "Strip top gap",
-            hint: "Air above the now-playing title. The strip grows by the same amount, so the title and transport stay put; Seeker only ignores it and keeps the choice",
+            hint: "Air above the now-playing title. The strip grows by the same amount, so the title and transport stay put; Only ignores it and keeps the choice",
             // Zero restores the old flush title; 2 is the tight default. The
             // wider rungs above it are for a panel read from further away.
             options: [0, 2, 4, 6, 8, 10, 12, 16, 20, 24],
@@ -2162,6 +2185,18 @@ Item {
         }
         assign(entry, options[(i + delta + options.length) % options.length])
         saveSoon()
+    }
+
+    // Alt+Shift+P flips the reduced Only style on or off. The style row is the
+    // writer, so the stored switches and the card agree; leaving Only restores
+    // the Bar or Edge choice kept underneath.
+    function toggleSeekerOnly() {
+        var entry = entryFor("seekerStyle")
+        if (!entry) return null
+        assign(entry, store.stripSeekerOnly
+            ? (store.stripSeekEdge ? "edge" : "bar") : "only")
+        saveSoon()
+        return entry
     }
 
     // Take manual control of the library cover size. The size keys cannot move
