@@ -793,7 +793,8 @@ Item {
     // three readouts clear of it: typed letters, transport replies and MPD errors.
     // They read it from here, so a change to the strip's height cannot leave a
     // notice sitting on top of it. Inline progress gives back the clock's row;
-    // a taller seeker adds its extra height so the title keeps its breathing room.
+    // a taller seeker adds its extra height while it sits in the row, but as the
+    // strip's edge it claims only its inset and leaves the text row alone.
     // Hiding the bar drops the height to zero so the panes, the album view and the
     // readouts reclaim the space instead of leaving an empty footer band. Karaoke
     // starts with the bar off but can show it for this session with Alt+P, so it
@@ -816,12 +817,11 @@ Item {
     readonly property color stripRuleColor: theme
         ? Util.alpha(theme.foreground, theme.light ? 0.24 : 0.16)
         : Qt.rgba(1, 1, 1, 0.08)
-    // The clock is a detail beside the track. The small clock size uses the
-    // theme's small body token; regular uses the theme's body size. Artist size
-    // no longer reaches it, so the two type rows stay independent.
-    readonly property int stripTimeFontPx: Math.round((
-        prefs.quietTime ? root.themeFont.bodySmall : root.themeFont.body)
-        * prefs.uiScale)
+    // The clock is a detail beside the track, measured from the theme's small
+    // body rather than the artist's line. Zero is the resting look, and the
+    // offset moves it without borrowing the artist's size again.
+    readonly property int stripTimeFontPx: Math.round(
+        (root.themeFont.bodySmall + prefs.fontTime) * prefs.uiScale)
     // Notice size is measured from the resting look. The find readout uses the
     // stored value outright -- six is where it already sat -- while the reply
     // and the error line take the offset from six, so their default sizes stay
@@ -2577,6 +2577,14 @@ Item {
 
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: Math.round((root.stripCompact ? 90 : 140) * prefs.uiScale)
+                        Layout.preferredWidth: Math.round(220 * prefs.uiScale)
+                        // While the inline row shares the strip, cap the text
+                        // column so the extra width goes to the seeker rather
+                        // than stretching the title. With the stacked seeker or
+                        // the edge clock, the column may take the whole strip.
+                        Layout.maximumWidth: inlineProgress.visible
+                            ? Math.round(420 * prefs.uiScale) : Number.POSITIVE_INFINITY
                         Layout.alignment: Qt.AlignVCenter
                         spacing: Math.round(4 * prefs.uiScale)
 
@@ -2611,24 +2619,23 @@ Item {
                             elide: Text.ElideRight
                         }
 
-                        // All three progress arrangements stay mounted so switching
-                        // a setting is instant. StackLayout gives the visible one
-                        // the room and draws only that copy; the inactive ones
-                        // cannot take a pointer click.
+                        // Two progress arrangements live in the column now: the
+                        // older stacked one, and the clock-only line kept for
+                        // the edge. Inline progress is a sibling of this column
+                        // (below) so its seeker can share the transport's centre
+                        // line instead of trailing after the artist.
                         StackLayout {
-                            id: progressStack
                             Layout.fillWidth: true
                             // A StackLayout takes its implicit height from the
-                            // tallest child, including the two hidden ones. That
-                            // made the column taller than the trimmed inline strip
-                            // and pushed the transport row below its centre line.
-                            // Size the stack to the visible arrangement instead.
+                            // tallest child, including the hidden one, so size it
+                            // to the arrangement actually showing.
                             Layout.preferredHeight: prefs.stripSeekEdge
                                 ? edgeClock.implicitHeight
-                                : (prefs.progressInline
-                                    ? inlineProgress.implicitHeight
-                                    : stackedProgress.implicitHeight)
-                            currentIndex: prefs.stripSeekEdge ? 2 : (prefs.progressInline ? 1 : 0)
+                                : stackedProgress.implicitHeight
+                            // Hidden while the inline row is the one on show, so
+                            // the text column keeps only the two type lines.
+                            visible: prefs.stripSeekEdge || !prefs.progressInline
+                            currentIndex: prefs.stripSeekEdge ? 1 : 0
 
                             // The older arrangement: seek on its own row, with the
                             // two times together underneath.
@@ -2654,35 +2661,6 @@ Item {
                                 }
                             }
 
-                            // One progress line. The clocks sit at either end and
-                            // the seek fills the gap between them.
-                            RowLayout {
-                                id: inlineProgress
-                                Layout.fillWidth: true
-                                spacing: Math.round(8 * prefs.uiScale)
-
-                                Text {
-                                    text: root.formatTime(root.elapsed)
-                                    color: theme.muted
-                                    font.pixelSize: root.stripTimeFontPx
-                                }
-                                SeekBar {
-                                    Layout.fillWidth: true
-                                    theme: theme
-                                    uiScale: prefs.uiScale
-                                    progress: root.progress
-                                    duration: root.duration
-                                    thickness: prefs.seekThickness
-                                    formatTime: root.formatTime
-                                    onSeekRequested: function (fraction) { root.seekToFraction(fraction) }
-                                }
-                                Text {
-                                    text: root.formatTime(root.duration)
-                                    color: theme.muted
-                                    font.pixelSize: root.stripTimeFontPx
-                                }
-                            }
-
                             // With the seek on the strip's top edge, the column
                             // keeps only the clock. It reads exactly like the old
                             // stacked time, minus the bar that moved up.
@@ -2693,6 +2671,42 @@ Item {
                                 color: theme.muted
                                 font.pixelSize: root.stripTimeFontPx
                             }
+                        }
+                    }
+
+                    // Inline progress as its own column: elapsed, seeker, total
+                    // on one line, centred with the transport beside it. It used
+                    // to be the last line of the text stack, which left the
+                    // seeker below the icons; as a sibling it shares their
+                    // centre line and the strip stays short.
+                    RowLayout {
+                        id: inlineProgress
+                        visible: prefs.progressInline && !prefs.stripSeekEdge
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: Math.round((root.stripCompact ? 120 : 180) * prefs.uiScale)
+                        Layout.preferredWidth: Math.round(320 * prefs.uiScale)
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: Math.round(8 * prefs.uiScale)
+
+                        Text {
+                            text: root.formatTime(root.elapsed)
+                            color: theme.muted
+                            font.pixelSize: root.stripTimeFontPx
+                        }
+                        SeekBar {
+                            Layout.fillWidth: true
+                            theme: theme
+                            uiScale: prefs.uiScale
+                            progress: root.progress
+                            duration: root.duration
+                            thickness: prefs.seekThickness
+                            formatTime: root.formatTime
+                            onSeekRequested: function (fraction) { root.seekToFraction(fraction) }
+                        }
+                        Text {
+                            text: root.formatTime(root.duration)
+                            color: theme.muted
+                            font.pixelSize: root.stripTimeFontPx
                         }
                     }
 

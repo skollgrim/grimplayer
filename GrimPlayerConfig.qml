@@ -157,10 +157,11 @@ Item {
         readonly property string seekerStyle: stripSeekerOnly ? "only"
             : (stripSeekEdge ? "edge" : "bar")
 
-        // The clock is a detail beside the track, not a second artist line. On,
-        // it uses the theme's small body size; off restores the older body size
-        // shared with the artist.
-        property bool quietTime: true
+        // The clock is a detail beside the track, not a second artist line, so
+        // it is an offset from the theme's small body rather than from the body
+        // the artist uses. Zero keeps the resting look; the rungs either side
+        // let the clock be nudged without borrowing the artist's size again.
+        property int fontTime: 0
 
         property bool coverBorder: false
         property bool coverGlow: true
@@ -495,7 +496,7 @@ Item {
                     "keyboardStyle", "rowSpacing", "findPlace",
                     "findScale", "rowSeparators",
                     "paneHeadings", "borderWidth", "stripSeparator",
-                    "stripSeekEdge", "stripSeekerOnly", "progressInline", "quietTime", "coverBorder", "coverGlow", "coverPlaceholder",
+                    "stripSeekEdge", "stripSeekerOnly", "progressInline", "coverBorder", "coverGlow", "coverPlaceholder",
                     "coverBorderWidth", "coverRoundness",
                     "upNextCover", "upNextCoverSize",
                     "albumInfoParts",
@@ -508,7 +509,7 @@ Item {
                     "coverTransition", "coverBandMode", "coverBandAlign", "coverPadding",
                     "coverBandMinPct",
                     "uiScale", "settingsOpacity", "iconSize",
-                    "fontTitle", "fontSubtitle", "fontBody", "fontBodySmall",
+                    "fontTitle", "fontSubtitle", "fontBody", "fontTime", "fontBodySmall",
                     "fontCaption", "coverDecodeSize",
                     "karaokeAlign", "karaokeFollow",
                     "karaokeLyricsMargin",
@@ -577,6 +578,11 @@ Item {
         // An explicit radius always wins over the old switch.
         if (obj.coverRoundness === undefined && obj.coverRounded !== undefined)
             obj.coverRoundness = obj.coverRounded ? 10 : 0
+        // The clock was a Small/Regular switch; it is a theme offset now. True
+        // keeps the resting small size, false keeps the old Regular look one
+        // pixel up on the default theme. An explicit fontTime always wins.
+        if (obj.fontTime === undefined && typeof obj.quietTime === "boolean")
+            obj.fontTime = obj.quietTime ? 0 : 1
         // The playing row's tint used to be a switch; it is always on now. A
         // file that chose where the accent bar sits keeps that choice.
         if (obj.playingMarker === undefined && obj.playingMarkerSides !== undefined)
@@ -938,7 +944,7 @@ Item {
     // so the strip always uses the inline geometry. The stored choice is left
     // alone; it comes back when the edge is switched off.
     readonly property bool progressInline: store.stripSeekEdge || store.progressInline
-    readonly property bool quietTime: store.quietTime
+    readonly property int fontTime: store.fontTime
     readonly property bool coverBorder: store.coverBorder
     readonly property bool coverGlow: store.coverGlow
     readonly property bool coverPlaceholder: store.coverPlaceholder
@@ -1460,15 +1466,15 @@ Item {
             format: root.deltaText
         },
         {
-            key: "quietTime",
+            key: "fontTime",
             section: "nowPlaying",
             label: "Time size",
-            hint: "Draw the elapsed and total time in the small body size instead of the regular one",
-            options: [false, true],
+            hint: "Elapsed and total time beside the seeker, as an offset from the theme's small body",
+            options: [-4, -3, -2, -1, 0, 1, 2, 3, 4],
             // The clock is type, not a seeker detail: it sits beside Artist size
             // rather than among the progress and seeker rows it used to follow.
             orderAfter: "fontBody",
-            format: function (v) { return v ? "Small" : "Regular" }
+            format: root.deltaText
         },
         // ---- Cover ----
         //

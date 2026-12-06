@@ -299,12 +299,14 @@ function seekerOnlyHeight(seekThickness, uiScale) {
 // so the strip gives that space back instead of holding an empty band. Above a
 // 9px seeker the bar's slot grows, and the strip grows with it so the title keeps
 // the same breathing room instead of being pushed towards the top edge. Seeker
-// as edge adds its inset on top without changing the room left for the row. The
-// optional top pad is air above the title: it grows the band and is inset from
-// the content row by the same amount, so the transport does not shift down.
+// as edge is different: the bar is an overlay on the strip's top edge, not a
+// line inside the row, so its inset below is the whole claim. Growing the text
+// row as well would leave the clock floating above a widening gap. The optional
+// top pad is air above the title: it grows the band and is inset from the
+// content row by the same amount, so the transport does not shift down.
 function stripHeight(inline, seekThickness, uiScale, seekEdge, topPad) {
     var base = inline ? 66 : 84
-    var extra = Math.max(0, Math.round(asNumber(seekThickness)) - 9)
+    var extra = seekEdge ? 0 : Math.max(0, Math.round(asNumber(seekThickness)) - 9)
     var plain = Math.round((base + extra) * (asNumber(uiScale) || 1))
     return plain + (seekEdge ? seekEdgeInset(seekThickness, uiScale) : 0)
         + asNumber(topPad)

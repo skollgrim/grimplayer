@@ -172,7 +172,7 @@ TestCase {
             showNowPlayingBar: "nowPlaying",
             iconSize: "nowPlaying", fontTitle: "nowPlaying",
             fontBody: "nowPlaying", stripSeparator: "nowPlaying", seekerStyle: "nowPlaying",
-            progressInline: "nowPlaying", quietTime: "nowPlaying",
+            progressInline: "nowPlaying", fontTime: "nowPlaying",
             coverRoundness: "cover",
             coverGlow: "cover",
             coverBandMode: "library", coverBandAlign: "library",
@@ -282,29 +282,44 @@ TestCase {
             key + " accepted a value it does not offer")
     }
 
-    // The strip's type is three independent sizes. Track and artist are theme
-    // offsets; the clock is the small/regular choice, and it sits directly after
-    // Artist size rather than among the progress rows.
+    // The strip's type is three independent sizes. All three are theme
+    // offsets; the clock sits directly after Artist size rather than among the
+    // progress rows.
     function test_strip_type_rows_are_named_and_grouped() {
         compare(entryFor("fontTitle").label, "Track size")
         compare(entryFor("fontBody").label, "Artist size")
-        compare(entryFor("quietTime").label, "Time size")
+        compare(entryFor("fontTime").label, "Time size")
         var keys = config.arranged().map(function (e) { return e.key })
-        compare(keys.indexOf("quietTime"), keys.indexOf("fontBody") + 1,
+        compare(keys.indexOf("fontTime"), keys.indexOf("fontBody") + 1,
             "Time size should follow Artist size")
     }
 
-    // The clock choice still starts on (Small), switches off (Regular), and
-    // ignores a value it does not offer.
-    function test_time_size_starts_small_and_round_trips() {
-        var key = "quietTime"
-        compare(config.codeDefaults[key], true, key + " does not start on")
-        compare(config.valueFor(entryFor(key)), true, key + " is not on")
-        config.applyStored({ quietTime: false })
-        compare(config.valueFor(entryFor(key)), false, key + " did not switch off")
-        config.applyStored({ quietTime: "nope" })
-        compare(config.valueFor(entryFor(key)), false,
+    // The clock offset starts at the theme's small body, moves up and down the
+    // same rungs as the other type rows, and ignores a value it does not offer.
+    function test_time_size_is_a_theme_offset_that_round_trips() {
+        var key = "fontTime"
+        compare(config.codeDefaults[key], 0, key + " does not start at the theme")
+        compare(config.valueFor(entryFor(key)), 0, key + " is not at the theme")
+        config.applyStored({ fontTime: 2 })
+        compare(config.valueFor(entryFor(key)), 2, key + " did not move")
+        config.applyStored({ fontTime: "nope" })
+        compare(config.valueFor(entryFor(key)), 2,
             key + " accepted a value it does not offer")
+    }
+
+    // A file from before the clock was an offset keeps the look it chose: Small
+    // stays at the theme's small body, Regular lands one pixel above it. An
+    // explicit offset always wins over the retired switch.
+    function test_the_old_time_switch_migrates_to_an_offset() {
+        config.reset()
+        config.applyStored({ quietTime: true })
+        compare(config.fontTime, 0)
+        config.reset()
+        config.applyStored({ quietTime: false })
+        compare(config.fontTime, 1)
+        config.reset()
+        config.applyStored({ quietTime: false, fontTime: 3 })
+        compare(config.fontTime, 3)
     }
 
     // With the seek as the edge there is no in-strip bar to stack, so the row
@@ -1507,7 +1522,8 @@ TestCase {
     function test_option_text_names_each_option() {
         compare(config.optionText(entryFor("wrapAround"), true), "on")
         compare(config.optionText(entryFor("wrapAround"), false), "off")
-        compare(config.optionText(entryFor("quietTime"), true), "Small")
+        compare(config.optionText(entryFor("fontTime"), 0), "theme")
+        compare(config.optionText(entryFor("fontTime"), 2), "+2 px")
         compare(config.optionText(entryFor("keyboardStyle"), "vim"), "Vim")
         compare(config.optionText(entryFor("trackAlign"), "left"), "Left")
         // textOf still names the held value through the same helper.

@@ -496,16 +496,26 @@ check("stripHeight: top pad grows the band without moving the row", () => {
         - Layout.stripHeight(false, 15, 1.25, true), 13)
 })
 
+check("stripHeight: the seeker edge claims only its inset", () => {
+    // In Edge the bar is an overlay on the strip's top edge, not a line in the
+    // text row, so a taller seeker must not grow the row itself -- only the
+    // inset above it. Growth below the clock is what made the gap widen.
+    assert.equal(Layout.stripHeight(true, 25, 1, true),
+        66 + Layout.seekEdgeInset(25, 1))
+    assert.equal(Layout.stripHeight(false, 25, 1, true),
+        84 + Layout.seekEdgeInset(25, 1))
+})
+
 check("stripHeight: the seeker edge keeps the row's height", () => {
     var cases = [
         [false, 9, 1], [true, 9, 1], [true, 15, 1],
-        [true, 9, 1.25], [false, 15, 1.15]
+        [true, 9, 1.25], [false, 15, 1.15], [true, 25, 1]
     ]
     for (var i = 0; i < cases.length; i++) {
         var c = cases[i]
-        var plain = Layout.stripHeight(c[0], c[1], c[2], false)
+        var base = Math.round((c[0] ? 66 : 84) * c[2])
         var edged = Layout.stripHeight(c[0], c[1], c[2], true)
-        assert.equal(edged - plain, Layout.seekEdgeInset(c[1], c[2]))
+        assert.equal(edged - base, Layout.seekEdgeInset(c[1], c[2]))
     }
 })
 
