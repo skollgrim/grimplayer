@@ -2563,7 +2563,7 @@ Item {
                 // cover pane is showing, so the bar looks the same either way
                 // and the cover pane holds only the cover. Only replaces the
                 // whole row with the single anchored bar below.
-                RowLayout {
+                ColumnLayout {
                     visible: !prefs.stripSeekerOnly
                     anchors.fill: parent
                     anchors.leftMargin: root.stripMargin
@@ -2573,119 +2573,152 @@ Item {
                     // its old height and the transport stays on its centre line.
                     anchors.topMargin: (prefs.stripSeekEdge ? root.seekEdgeInset : 0)
                         + root.stripTopPad
-                    spacing: Math.round((root.stripCompact ? 10 : 16) * prefs.uiScale)
+                    spacing: Math.round(2 * prefs.uiScale)
 
-                    ColumnLayout {
+                    // The header band: track details on the left, transport on
+                    // the right. The inline rail below is a full-width sibling
+                    // rather than a third line in a column, so the seeker gets
+                    // the whole strip and the controls keep their own line.
+                    RowLayout {
                         Layout.fillWidth: true
-                        Layout.minimumWidth: Math.round((root.stripCompact ? 90 : 140) * prefs.uiScale)
-                        Layout.preferredWidth: Math.round(220 * prefs.uiScale)
-                        // While the inline row shares the strip, cap the text
-                        // column so the extra width goes to the seeker rather
-                        // than stretching the title. With the stacked seeker or
-                        // the edge clock, the column may take the whole strip.
-                        Layout.maximumWidth: inlineProgress.visible
-                            ? Math.round(420 * prefs.uiScale) : Number.POSITIVE_INFINITY
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: Math.round(4 * prefs.uiScale)
+                        Layout.fillHeight: true
+                        spacing: Math.round((root.stripCompact ? 10 : 16) * prefs.uiScale)
 
-                        Text {
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: root.mpd && root.mpd.current && root.mpd.current.Title
-                                ? root.mpd.current.Title : "Nothing playing"
-                            color: theme.foreground
-                            font.pixelSize: Math.round((root.themeFont.title + prefs.fontTitle) * prefs.uiScale)
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            // Artist only. The album is already the heading of the
-                            // middle pane, so repeating it here said nothing the
-                            // list does not, and the year prefix made the line
-                            // long enough to elide on a two-word artist.
-                            //
-                            // The flag rides at the end of the same run rather than
-                            // in a column beside it: country is a fact about the
-                            // release, not about who plays it, so it reads as an
-                            // aside on the artist rather than a second attribute.
-                            // As part of the text it also elides with the name,
-                            // which a fixed-position flag would not.
-                            text: root.mpd && root.mpd.current && root.mpd.current.file
-                                ? (root.mpd.current.Artist || root.mpd.current.AlbumArtist || "Unknown artist")
-                                    + (root.nowPlayingFlag ? "  " + root.nowPlayingFlag : "")
-                                : root.idleSubtitle
-                            color: theme.muted
-                            font.pixelSize: Math.round((root.themeFont.body + prefs.fontBody) * prefs.uiScale)
-                            elide: Text.ElideRight
-                        }
+                            Layout.minimumWidth: Math.round((root.stripCompact ? 90 : 140) * prefs.uiScale)
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: Math.round(4 * prefs.uiScale)
 
-                        // Two progress arrangements live in the column now: the
-                        // older stacked one, and the clock-only line kept for
-                        // the edge. Inline progress is a sibling of this column
-                        // (below) so its seeker can share the transport's centre
-                        // line instead of trailing after the artist.
-                        StackLayout {
-                            Layout.fillWidth: true
-                            // A StackLayout takes its implicit height from the
-                            // tallest child, including the hidden one, so size it
-                            // to the arrangement actually showing.
-                            Layout.preferredHeight: prefs.stripSeekEdge
-                                ? edgeClock.implicitHeight
-                                : stackedProgress.implicitHeight
-                            // Hidden while the inline row is the one on show, so
-                            // the text column keeps only the two type lines.
-                            visible: prefs.stripSeekEdge || !prefs.progressInline
-                            currentIndex: prefs.stripSeekEdge ? 1 : 0
-
-                            // The older arrangement: seek on its own row, with the
-                            // two times together underneath.
-                            ColumnLayout {
-                                id: stackedProgress
+                            Text {
                                 Layout.fillWidth: true
-                                spacing: Math.round(4 * prefs.uiScale)
+                                text: root.mpd && root.mpd.current && root.mpd.current.Title
+                                    ? root.mpd.current.Title : "Nothing playing"
+                                color: theme.foreground
+                                font.pixelSize: Math.round((root.themeFont.title + prefs.fontTitle) * prefs.uiScale)
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                // Artist only. The album is already the heading of the
+                                // middle pane, so repeating it here said nothing the
+                                // list does not, and the year prefix made the line
+                                // long enough to elide on a two-word artist.
+                                //
+                                // The flag rides at the end of the same run rather than
+                                // in a column beside it: country is a fact about the
+                                // release, not about who plays it, so it reads as an
+                                // aside on the artist rather than a second attribute.
+                                // As part of the text it also elides with the name,
+                                // which a fixed-position flag would not.
+                                text: root.mpd && root.mpd.current && root.mpd.current.file
+                                    ? (root.mpd.current.Artist || root.mpd.current.AlbumArtist || "Unknown artist")
+                                        + (root.nowPlayingFlag ? "  " + root.nowPlayingFlag : "")
+                                    : root.idleSubtitle
+                                color: theme.muted
+                                font.pixelSize: Math.round((root.themeFont.body + prefs.fontBody) * prefs.uiScale)
+                                elide: Text.ElideRight
+                            }
 
-                                SeekBar {
+                            // Two progress arrangements stay in the column: the
+                            // older stacked one, and the clock-only line kept for
+                            // the edge. Inline progress is the full-width rail
+                            // below, so it can use the whole strip rather than
+                            // whatever the title column leaves over.
+                            StackLayout {
+                                Layout.fillWidth: true
+                                // A StackLayout takes its implicit height from the
+                                // tallest child, including the hidden one, so size
+                                // it to the arrangement actually showing.
+                                Layout.preferredHeight: prefs.stripSeekEdge
+                                    ? edgeClock.implicitHeight
+                                    : stackedProgress.implicitHeight
+                                // Hidden while the inline rail is the one on show,
+                                // so the text column keeps only the two type lines.
+                                visible: prefs.stripSeekEdge || !prefs.progressInline
+                                currentIndex: prefs.stripSeekEdge ? 1 : 0
+
+                                // The older arrangement: seek on its own row, with
+                                // the two times together underneath.
+                                ColumnLayout {
+                                    id: stackedProgress
                                     Layout.fillWidth: true
-                                    theme: theme
-                                    uiScale: prefs.uiScale
-                                    progress: root.progress
-                                    duration: root.duration
-                                    thickness: prefs.seekThickness
-                                    formatTime: root.formatTime
-                                    onSeekRequested: function (fraction) { root.seekToFraction(fraction) }
+                                    spacing: Math.round(4 * prefs.uiScale)
+
+                                    SeekBar {
+                                        Layout.fillWidth: true
+                                        theme: theme
+                                        uiScale: prefs.uiScale
+                                        progress: root.progress
+                                        duration: root.duration
+                                        thickness: prefs.seekThickness
+                                        formatTime: root.formatTime
+                                        onSeekRequested: function (fraction) { root.seekToFraction(fraction) }
+                                    }
+                                    Text {
+                                        text: root.formatTime(root.elapsed) + " / " + root.formatTime(root.duration)
+                                        color: theme.muted
+                                        font.pixelSize: root.stripTimeFontPx
+                                    }
                                 }
+
+                                // With the seek on the strip's top edge, the column
+                                // keeps only the clock. It reads exactly like the old
+                                // stacked time, minus the bar that moved up.
                                 Text {
+                                    id: edgeClock
+                                    Layout.fillWidth: true
                                     text: root.formatTime(root.elapsed) + " / " + root.formatTime(root.duration)
                                     color: theme.muted
                                     font.pixelSize: root.stripTimeFontPx
                                 }
                             }
+                        }
 
-                            // With the seek on the strip's top edge, the column
-                            // keeps only the clock. It reads exactly like the old
-                            // stacked time, minus the bar that moved up.
-                            Text {
-                                id: edgeClock
-                                Layout.fillWidth: true
-                                text: root.formatTime(root.elapsed) + " / " + root.formatTime(root.duration)
-                                color: theme.muted
-                                font.pixelSize: root.stripTimeFontPx
+                        // ---- transport + volume ----
+                        //
+                        // Kept in one row so the volume rides at the same level as
+                        // the buttons rather than on the floor: centred against
+                        // each other their centrelines pin together.
+                        RowLayout {
+                            Layout.fillHeight: true
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: Math.round((root.stripCompact ? 10 : 16) * prefs.uiScale)
+
+                            TransportRow {
+                                Layout.alignment: Qt.AlignVCenter
+                                theme: theme
+                                mpd: root.mpd
+                                iconSize: prefs.iconSize
+                                uiScale: prefs.uiScale
+                            }
+
+                            VolumeControl {
+                                Layout.alignment: Qt.AlignVCenter
+                                theme: theme
+                                mpd: root.mpd
+                                iconSize: prefs.iconSize
+                                // The track gives way before the speaker does: at
+                                // the tight step mute still works, and the level is
+                                // one tap away in any full-width view.
+                                sliderVisible: !root.stripTight
+                                sliderWidth: root.stripCompact ? 64 : 120
+                                uiScale: prefs.uiScale
+                                onMuteToggled: root.toggleMute()
+                                onAudibleVolumeChanged: function (v) { root.lastAudibleVolume = v }
                             }
                         }
                     }
 
-                    // Inline progress as its own column: elapsed, seeker, total
-                    // on one line, centred with the transport beside it. It used
-                    // to be the last line of the text stack, which left the
-                    // seeker below the icons; as a sibling it shares their
-                    // centre line and the strip stays short.
+                    // The seeker rail: elapsed, seeker, total on one line under
+                    // the header. Spanning the strip is what keeps the bar long;
+                    // putting it beside the transport squeezed it into a middle
+                    // column and left it too short to aim at.
                     RowLayout {
                         id: inlineProgress
                         visible: prefs.progressInline && !prefs.stripSeekEdge
                         Layout.fillWidth: true
-                        Layout.minimumWidth: Math.round((root.stripCompact ? 120 : 180) * prefs.uiScale)
-                        Layout.preferredWidth: Math.round(320 * prefs.uiScale)
-                        Layout.alignment: Qt.AlignVCenter
                         spacing: Math.round(8 * prefs.uiScale)
 
                         Text {
@@ -2707,44 +2740,6 @@ Item {
                             text: root.formatTime(root.duration)
                             color: theme.muted
                             font.pixelSize: root.stripTimeFontPx
-                        }
-                    }
-
-                    // ---- transport + volume ----
-                    //
-                    // Kept in one row so the volume rides at the same level as the
-                    // buttons rather than on the floor: centred against each other
-                    // their centrelines pin together, and the row centres with the
-                    // text beside it.
-                    RowLayout {
-                        // Take the strip's full height so the controls centre on
-                        // the band itself, whatever the progress column's own
-                        // height happens to be.
-                        Layout.fillHeight: true
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: Math.round((root.stripCompact ? 10 : 16) * prefs.uiScale)
-
-                        TransportRow {
-                            Layout.alignment: Qt.AlignVCenter
-                            theme: theme
-                            mpd: root.mpd
-                            iconSize: prefs.iconSize
-                            uiScale: prefs.uiScale
-                        }
-
-                        VolumeControl {
-                            Layout.alignment: Qt.AlignVCenter
-                            theme: theme
-                            mpd: root.mpd
-                            iconSize: prefs.iconSize
-                            // The track gives way before the speaker does: at
-                            // the tight step mute still works, and the level is
-                            // one tap away in any full-width view.
-                            sliderVisible: !root.stripTight
-                            sliderWidth: root.stripCompact ? 64 : 120
-                            uiScale: prefs.uiScale
-                            onMuteToggled: root.toggleMute()
-                            onAudibleVolumeChanged: function (v) { root.lastAudibleVolume = v }
                         }
                     }
                 }

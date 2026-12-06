@@ -58,6 +58,17 @@ Item {
     // still sit in the original 14px slot rather than shrinking it.
     implicitHeight: Math.max(Math.round(14 * uiScale), root.thickness + Math.round(4 * uiScale))
 
+    // The fill's drawn width. A rounded fill narrower than its own cap turns
+    // into a one-pixel hairline at the start of a track, which reads as a
+    // rendering glitch; hold it at one cap's width so one second is a dot
+    // rather than a line. Square placements keep the exact fraction, since a
+    // thin rectangle there is the intended look.
+    readonly property real fillWidth: {
+        var exact = Math.max(0, Math.min(1, root.shown)) * root.width
+        if (root.square || exact <= 0) return exact
+        return Math.min(root.width, Math.max(root.thickness, exact))
+    }
+
     Rectangle {
         objectName: "seekTrack"
         anchors.verticalCenter: parent.verticalCenter
@@ -69,7 +80,7 @@ Item {
     Rectangle {
         objectName: "seekFill"
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width * root.shown
+        width: root.fillWidth
         height: root.thickness
         radius: root.square ? 0 : root.thickness / 2
         color: root.theme ? root.theme.accent : Color.accent

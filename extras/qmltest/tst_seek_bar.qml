@@ -84,5 +84,33 @@ Item {
             verify(Math.abs(fractions[0] - 0.8) < 0.02,
                 "the click should land where the pointer did")
         }
+
+        // A rounded fill narrower than its own cap used to collapse into a
+        // one-pixel vertical line at the start of a track. It now holds the
+        // width of one cap, so the first second reads as a dot.
+        function test_a_rounded_fill_never_collapses_into_a_line() {
+            var fill = findChild(host, "seekFill")
+            pure.square = false
+            pure.thickness = 9
+            pure.progress = 0
+            compare(fill.width, 0)
+            compare(fill.radius, 4.5)
+            pure.progress = 0.001
+            compare(fill.width, 9)
+            pure.progress = 0.5
+            compare(fill.width, Math.round(host.width * 0.5))
+            pure.square = true
+            pure.thickness = host.height
+            pure.progress = 0.5
+        }
+
+        // The square placements keep the exact fraction; only the rounded fill
+        // gets the minimum, since a thin square edge is the intended look.
+        function test_a_square_fill_keeps_the_exact_fraction() {
+            var fill = findChild(host, "seekFill")
+            pure.progress = 0.001
+            compare(fill.width, host.width * 0.001)
+            pure.progress = 0.5
+        }
     }
 }
