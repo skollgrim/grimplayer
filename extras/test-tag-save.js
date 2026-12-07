@@ -265,6 +265,15 @@ check("renameSummary: moved, skipped and failed", () => {
     assert.equal(TagSave.renameSummary(null), "")
 })
 
+check("renameStatus: a rename-only save names the move", () => {
+    assert.equal(TagSave.renameStatus("", { moved: 2, skipped: 0, failed: 0 }), "2 renamed")
+    assert.equal(TagSave.renameStatus("", { moved: 0, skipped: 0, failed: 0 }), "Nothing changed")
+    assert.equal(TagSave.renameStatus("3 updated", { moved: 2, skipped: 0, failed: 0 }),
+        "3 updated · 2 renamed")
+    assert.equal(TagSave.renameStatus("3 updated", { moved: 0, skipped: 0, failed: 0 }),
+        "3 updated")
+})
+
 if (failed > 0) {
     console.log("\n" + failed + " failed")
     process.exit(1)

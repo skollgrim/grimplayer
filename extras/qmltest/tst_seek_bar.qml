@@ -76,6 +76,31 @@ Item {
             verify(area.height > host.height, "the thin bar should still be easy to grab")
         }
 
+        // The drawn thickness follows the interface scale, so the bar and the
+        // slot the strip reserves for it stay the same relative size.
+        function test_thickness_scales_with_the_interface() {
+            var track = findChild(host, "seekTrack")
+            var area = findChild(host, "seekArea")
+            pure.uiScale = 1.25
+            pure.thickness = 9
+            compare(pure.thicknessPx, 11)
+            compare(track.height, 11)
+            compare(area.height, 20)
+            pure.uiScale = 1
+            pure.thickness = host.height
+        }
+
+        // The strip-edge placement grows its grab area down into the strip, so
+        // it does not steal clicks from the panes above.
+        function test_the_grab_area_can_grow_downwards() {
+            var area = findChild(host, "seekArea")
+            pure.hitBelow = true
+            pure.hitHeight = 16
+            compare(area.y, 0)
+            pure.hitBelow = false
+            pure.hitHeight = 16
+        }
+
         function test_a_click_still_seeks() {
             var fractions = []
             pure.seekRequested.connect(function (f) { fractions.push(f) })

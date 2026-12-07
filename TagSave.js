@@ -165,6 +165,15 @@ function renameSummary(result) {
     return bits.join(" · ")
 }
 
+// The status after a move lands. A rename-only save has no tag or cover summary
+// to lead with, so the move itself is the message; saying "Nothing changed"
+// above a list of renamed files contradicted what just happened.
+function renameStatus(summary, result) {
+    var bits = renameSummary(result)
+    if (summary) return summary + (bits !== "" ? " · " + bits : "")
+    return bits !== "" ? bits : "Nothing changed"
+}
+
 if (typeof module !== "undefined" && module.exports) {
     module.exports = {
         pending: pending,
@@ -173,6 +182,7 @@ if (typeof module !== "undefined" && module.exports) {
         failureStatus: failureStatus,
         agreed: agreed,
         absorb: absorb,
-        renameSummary: renameSummary
+        renameSummary: renameSummary,
+        renameStatus: renameStatus
     }
 }

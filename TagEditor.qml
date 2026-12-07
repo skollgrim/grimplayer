@@ -87,6 +87,10 @@ Item {
     property int rowIndex: 0
     property string status: ""
     property bool busy: false
+    // Writes still running on disk. `busy` belongs to one editing session and
+    // load() resets it, so this survives a close-and-reopen: a second save must
+    // not start on files the previous session is still rewriting or moving.
+    property int writesInFlight: 0
 
     // Identifies the current editing session. load() bumps it, and every async
     // result -- a lookup or a save -- is stamped with the value it was started
@@ -273,8 +277,10 @@ Item {
         root.touched = {}
         root.draft = {}
         root.rowIndex = 0
-        root.status = ""
-        root.busy = false
+        // A reopened editor waits for the previous session's write rather than
+        // letting a fresh Save race the taggers still holding the same files.
+        root.busy = root.writesInFlight > 0
+        root.status = root.busy ? "Finishing the previous save…" : ""
         root.coverAction = ""
         root.coverPath = ""
         root.lookupCandidates = []
@@ -1181,7 +1187,7 @@ Item {
     }
 
     function save() {
-        if (root.busy) return
+        if (root.busy || root.writesInFlight > 0) return
         // What the drafts add up to, decided in TagSave.js so the cover/path
         // corner cases and the "nothing changed" test can be exercised without a
         // file. Null means there is nothing to do.
@@ -1207,14 +1213,20 @@ Item {
         var renaming = edit.renaming
         root.busy = true
         root.status = edit.status
+        root.writesInFlight++
         var sess = root.session
 
         var finish = function (tagResult, coverResult) {
+            root.writesInFlight = Math.max(0, root.writesInFlight - 1)
             // The editor may have been closed and reopened while the taggers ran.
             // The files were still written -- that part is done -- but the UI
             // state below belongs to the session that asked for it, not to
-            // whatever is on screen now.
-            if (sess !== root.session) return
+            // whatever is on screen now. The new session waits on this write, so
+            // release its Save button even though its own fields stay as loaded.
+            if (sess !== root.session) {
+                root.busy = false
+                return
+            }
             // Part of the edit did not land. The files that did are written, but
             // clearing the draft here would silently drop what did not; keep the
             // edit staged so the next Save sends it again, a no-op for the files
@@ -1226,7 +1238,9 @@ Item {
                     root.renamePending = false
                     root.renameItems = []
                 }
-                root.settleAgreed(tags, hasPerFile)
+                // Leave `agreed` alone: it describes what the files held before
+                // this attempt, and a failed write did not change that. The kept
+                // drafts still show what was typed and the retry sends it again.
                 root.syncFields()
                 return
             }
@@ -1235,7 +1249,7 @@ Item {
             // from offering the previous edit's values as if they were agreed on.
             // Cleared before the move so a rename that fails to start cannot
             // leave the old drafts behind to be written a second time.
-            var baseStatus = TagSave.summary(tagResult, coverResult, cover) || "Nothing changed"
+            var baseStatus = TagSave.summary(tagResult, coverResult, cover)
             root.touched = {}
             root.draft = {}
             root.coverAction = ""
@@ -1266,20 +1280,24 @@ Item {
 
             if (!renaming) {
                 root.busy = false
-                root.status = baseStatus
+                root.status = baseStatus || "Nothing changed"
                 return
             }
             var items = root.renameItems
             root.renamePending = false
             root.renameItems = []
-            root.status = baseStatus
+            root.status = baseStatus || "Renaming…"
             // The moves are in the service's own queue; busy stays true until
             // they land so a second Save cannot race the files being moved.
+            root.writesInFlight++
             root.mpd.renameFiles(items, function (result) {
-                if (sess !== root.session) return
+                root.writesInFlight = Math.max(0, root.writesInFlight - 1)
+                if (sess !== root.session) {
+                    root.busy = false
+                    return
+                }
                 root.busy = false
-                var bits = TagSave.renameSummary(result)
-                root.status = baseStatus + (bits !== "" ? " · " + bits : "")
+                root.status = TagSave.renameStatus(baseStatus, result)
                 // The paths this session was opened on no longer exist. The
                 // update MPD was just sent brings the tree back with the new
                 // names, so close rather than keep editing files that are not

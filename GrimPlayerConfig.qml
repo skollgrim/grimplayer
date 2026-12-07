@@ -1385,7 +1385,7 @@ Item {
             key: "seekerStyle",
             section: "nowPlaying",
             label: "Seeker style",
-            hint: "Where the seek bar sits: above the transport, as the strip's top edge, or filling the whole strip; Alt+Shift+P toggles Only",
+            hint: "Where the seek bar sits: in the track line, as the strip's top edge, or filling the whole strip; Alt+Shift+P toggles Only",
             options: ["bar", "edge", "only"],
             // One row over the two stored switches, so an existing file and the
             // Alt+Shift+P toggle keep working. Choosing Only leaves the edge
@@ -1405,7 +1405,7 @@ Item {
             key: "progressInline",
             section: "nowPlaying",
             label: "Inline progress",
-            hint: "Put elapsed, seek and total on one row and trim the strip to fit; used when the seeker is the bar, and held on while it is the edge",
+            hint: "Put the seeker, elapsed and total on the artist's line and trim the strip to fit; held on for Edge, ignored in Only",
             options: [false, true],
             // The stored value survives, but the card reads On and refuses edits
             // while the seeker is the edge: there is no in-strip bar to stack.
@@ -1469,7 +1469,7 @@ Item {
             key: "fontTime",
             section: "nowPlaying",
             label: "Time size",
-            hint: "Elapsed and total time beside the seeker, as an offset from the theme's small body",
+            hint: "Elapsed and total time in the strip, as an offset from the theme's small body",
             options: [-4, -3, -2, -1, 0, 1, 2, 3, 4],
             // The clock is type, not a seeker detail: it sits beside Artist size
             // rather than among the progress and seeker rows it used to follow.

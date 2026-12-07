@@ -661,7 +661,13 @@ Item {
             : "mid3v2 -l " + root.shellQuote(path) + " 2>/dev/null"
         root.countryBusy = true
         root.countryProbeDir = dir
+        // A local read should be instant, but a file on a stalled mount can
+        // hang; `sh` itself may be missing on a broken install. The timer and
+        // the runningChanged guard below are what keep either from wedging the
+        // queue with no answer to wait for.
+        countryProbe.timedOut = false
         countryProbe.command = ["sh", "-c", cmd]
+        countryProbeTimeout.restart()
         countryProbe.running = true
     }
 
@@ -822,12 +828,15 @@ Item {
             }
         }
         root.commentCache = map
+        // One copy of the country map for the whole batch: calling
+        // rememberCountry per album cloned the cache once per file and saved
+        // once per album, which is quadratic on a large selection.
         var foundCountry = false
-        for (var d in countries) {
-            root.rememberCountry(d, countries[d])
-            foundCountry = true
+        for (var d in countries) foundCountry = true
+        if (foundCountry) {
+            root.rememberCountries(countries)
+            root.saveCountries()
         }
-        if (foundCountry) root.saveCountries()
         var id = root.commentActive
         root.commentActive = 0
         root.commentBatch = []
@@ -956,6 +965,7 @@ Item {
         root.tagCurrentFile = item.file
         root.tagCurrentTags = item.tags
         tagger.command = args
+        tagger.sawExit = false
         tagger.running = true
     }
 
@@ -968,17 +978,38 @@ Item {
     // meaningful at.
     function rememberCountry(dir, value) {
         if (dir === "") return
-        var code = value === undefined || value === null ? "" : String(value).trim().toUpperCase()
-        // Copied rather than edited in place: a var property holding a JS object
-        // reports no change when a key is added to it, so the flag in the panel and
-        // the editor's country field would keep showing the previous value.
+        var one = {}
+        one[dir] = value
+        root.rememberCountries(one)
+    }
+
+    // Applies several album answers in one copy of the cache. A whole-artist
+    // comment scan can name a country for every album it read; doing that one
+    // rememberCountry() at a time copied the growing map for each one.
+    function rememberCountries(countries) {
+        if (!countries) return
         var map = {}
         for (var key in root.countryCache) map[key] = root.countryCache[key]
-        if (code === "") delete map[dir]
-        else map[dir] = code
+        var playing = root.playingCountry
+        var changed = false
+        for (var dir in countries) {
+            if (!countries.hasOwnProperty(dir) || dir === "") continue
+            var value = countries[dir]
+            var code = value === undefined || value === null
+                ? "" : String(value).trim().toUpperCase()
+            // Copied rather than edited in place: a var property holding a JS
+            // object reports no change when a key is added to it, so the flag in
+            // the panel and the editor's country field would keep showing the
+            // previous value.
+            if (code === "") delete map[dir]
+            else map[dir] = code
+            if (dir === root.playingCountryDir) playing = code
+            changed = true
+        }
+        if (!changed) return
         root.countryCache = map
         root.countriesDirty = true
-        if (dir === root.playingCountryDir) root.playingCountry = code
+        root.playingCountry = playing
     }
 
     function finishTags() {
@@ -1001,7 +1032,15 @@ Item {
         id: tagger
         running: false
         command: []
-        onExited: function (exitCode) {
+        property bool sawExit: false
+        // FailedToStart emits runningChanged but not exited, so without this a
+        // missing mid3v2/metaflac would leave the write queue on "Writing..."
+        // forever. Treated as the same failure as a refused file.
+        onRunningChanged: if (!running && !sawExit) tagger.finish(-1)
+        onExited: function (exitCode) { tagger.finish(exitCode) }
+        function finish(exitCode) {
+            if (sawExit) return
+            sawExit = true
             // A non-zero exit means the tool refused the file -- permissions, a
             // truncated tag, a file that is not really the format its name claims.
             // Counted and carried on with; one bad file must not abandon the rest
@@ -1087,6 +1126,7 @@ Item {
         }
         root.lookupCurrent = job
         lookup.command = job.args
+        lookup.sawExit = false
         lookup.running = true
     }
 
@@ -1107,7 +1147,15 @@ Item {
         command: []
         stdout: StdioCollector { id: lookupOut }
         stderr: StdioCollector { id: lookupErr }
-        onExited: function (exitCode) {
+        property bool sawExit: false
+        // FailedToStart emits runningChanged but not exited. Without this a
+        // missing python3 or helper would leave the editor waiting for a
+        // result that never comes, and every later lookup behind it.
+        onRunningChanged: if (!running && !sawExit) lookup.finish(-1)
+        onExited: function (exitCode) { lookup.finish(exitCode) }
+        function finish(exitCode) {
+            if (sawExit) return
+            sawExit = true
             var text = lookupOut.text || ""
             if (exitCode !== 0 || text.trim() === "") {
                 var reason = (lookupErr.text || "").trim().split("\n")[0]
@@ -1169,6 +1217,7 @@ Item {
         if (opts.year) args.push("--year", String(opts.year))
         if (opts.tracks) args.push("--tracks", String(opts.tracks))
         coverFetch.command = args
+        coverFetch.sawExit = false
         coverFetch.running = true
         // The helper reaches the stores over the network, and a black-holed
         // connection would leave this process running forever -- with it the whole
@@ -1217,7 +1266,14 @@ Item {
         command: []
         stdout: StdioCollector { id: coverFetchOut }
         stderr: StdioCollector { id: coverFetchErr }
+        property bool sawExit: false
+        // The timeout below eventually rescues a failed start, but there is no
+        // reason to make the album wait a minute for a helper that is simply
+        // not installed.
+        onRunningChanged: if (!running && !sawExit && root.coverFetchCurrent)
+            root.finishCoverFetch({ status: "error", message: "Cover fetch unavailable" })
         onExited: function (exitCode) {
+            sawExit = true
             var text = coverFetchOut.text || ""
             var parsed = null
             try { parsed = JSON.parse(text) } catch (e) { parsed = null }
@@ -1298,8 +1354,8 @@ Item {
     }
 
     function saveCoverOverrides() {
-        // The state directory has to exist first; the mkdir process sets the flag
-        // and flushes anything set before it finished.
+        // Same shared mkdir as the country cache: the flag says it has run, and
+        // the flush there writes anything set before it finished.
         if (!root.coverOverridesReady) return
         root.coverOverridesDirty = false
         coverOverrideFile.setText(JSON.stringify(root.coverOverrides))
@@ -1463,6 +1519,7 @@ Item {
             if (entry.cache && root.coverResult.succeeded === 0) continue
             root.coverCurrentEntry = entry
             coverTagger.command = entry.command
+            coverTagger.sawExit = false
             coverTagger.running = true
             return
         }
@@ -1511,7 +1568,15 @@ Item {
         id: coverTagger
         running: false
         command: []
-        onExited: function (exitCode) {
+        property bool sawExit: false
+        // Same failed-start guard as the tagger: a missing mid3v2/metaflac must
+        // not leave the editor on "Writing..." with the rest of the cover queue
+        // stuck behind it.
+        onRunningChanged: if (!running && !sawExit) coverTagger.finish(-1)
+        onExited: function (exitCode) { coverTagger.finish(exitCode) }
+        function finish(exitCode) {
+            if (sawExit) return
+            sawExit = true
             // A refused file -- permissions, a truncated tag -- is counted and the
             // rest carried on with, the same as the tagger above. Cache commands
             // are derived cleanup, not a cover change, so only mutating commands
@@ -1581,6 +1646,7 @@ Item {
         if (root.renameQueue.length === 0) { root.finishRename(); return }
         var item = root.renameQueue.shift()
         renamer.command = ["mv", "-n", "-v", "--", item.from, item.to]
+        renamer.sawExit = false
         renamer.running = true
     }
 
@@ -1600,7 +1666,15 @@ Item {
         running: false
         command: []
         stdout: StdioCollector { id: renameOut }
-        onExited: function (exitCode) {
+        property bool sawExit: false
+        // A missing mv is not realistic, but the same rule applies: a process
+        // that never starts must advance the queue rather than strand the
+        // editor on a rename that will never finish.
+        onRunningChanged: if (!running && !sawExit) renamer.finish(-1)
+        onExited: function (exitCode) { renamer.finish(exitCode) }
+        function finish(exitCode) {
+            if (sawExit) return
+            sawExit = true
             if (exitCode !== 0) root.renameResult.failed++
             else if ((renameOut.text || "").indexOf(" -> ") >= 0) root.renameResult.moved++
             else root.renameResult.skipped++
@@ -1648,7 +1722,13 @@ Item {
     Process {
         id: countryMkdir
         command: ["mkdir", "-p", root.stateDir]
-        onExited: {
+        onExited: root.finishStateDir()
+        // FileView can create the directory itself, so a mkdir that could not
+        // start is treated as done rather than leaving every pending write
+        // waiting for a process that will never report back.
+        onRunningChanged: if (!running && !root.countriesDirReady) root.finishStateDir()
+        function finishStateDir() {
+            if (root.countriesDirReady) return
             root.countriesDirReady = true
             root.coverOverridesReady = true
             // A decision taken before the directory existed is written now that
@@ -1665,13 +1745,14 @@ Item {
     }
 
     // Cached covers accumulate one file per album played -- an ffmpeg extraction,
-    // a store download, or both -- and nothing removes one but a deliberate cover
-    // edit, so an album played once and never revisited leaves its files behind
-    // for good. Pruned here by age: an album unplayed for half a year regenerates
-    // its cover in a moment if it comes back, and until then the directory stays
-    // bounded. `find` in argv form and scoped to the plugin's own cache directory,
-    // so there is nothing to quote and nowhere else it can reach. Best-effort: a
-    // missing directory (nothing cached yet) just makes it a no-op.
+    // a store download, or both. The panel bounds the albums it has seen this
+    // session, but files left by earlier sessions and by albums it never pruned
+    // would otherwise stay for good. Pruned here by age: an album unplayed for
+    // half a year regenerates its cover in a moment if it comes back, and until
+    // then the directory stays bounded. `find` in argv form and scoped to the
+    // plugin's own cache directory, so there is nothing to quote and nowhere else
+    // it can reach. Best-effort: a missing directory (nothing cached yet) just
+    // makes it a no-op.
     //
     // The extraction and the download share a stem and differ only by suffix, so
     // one age test drops both.
@@ -1694,10 +1775,10 @@ Item {
     }
 
     function saveCountries() {
-        // Held off until mkdir has made the directory, rather than written and
-        // lost: FileView cannot create parents, and a write into a missing
-        // directory fails under printErrors: false. The mkdir process flushes
-        // this when it finishes.
+        // Held off until the shared mkdir has run. FileView would create the
+        // parent itself, but waiting keeps the first save from racing the
+        // directory setup and lets one flush cover every write that arrives
+        // during startup. The mkdir process flushes this when it finishes.
         if (!root.countriesDirReady) {
             root.countriesSavePending = true
             return
@@ -1706,24 +1787,66 @@ Item {
         countryFile.setText(JSON.stringify(root.countryCache))
     }
 
+    function finishCountryProbe(text) {
+        if (!root.countryBusy) return
+        countryProbeTimeout.stop()
+        var code = TagFrames.parseCountry(String(text === undefined || text === null ? "" : text))
+        root.rememberCountry(root.countryProbeDir, code)
+        // Saved here rather than left dirty for the next tag write: most albums
+        // are read by a probe and never edited, so waiting for an edit would mean
+        // re-reading every one of them on every start.
+        root.saveCountries()
+        // The output is read, so the slot is free; take up the next album
+        // waiting its turn, if any.
+        root.countryBusy = false
+        root.runQueuedCountry()
+    }
+
     Process {
         id: countryProbe
         running: false
         command: []
+        // A killed run still reports its partial output through the collector,
+        // so the timeout is what the finish below trusts rather than the text.
+        property bool timedOut: false
         stdout: StdioCollector {
-            onStreamFinished: {
-                var code = TagFrames.parseCountry(this.text)
-                root.rememberCountry(root.countryProbeDir, code)
-                // Saved here rather than left dirty for the next tag write: most
-                // albums are read by a probe and never edited, so waiting for an
-                // edit would mean re-reading every one of them on every start.
-                root.saveCountries()
-                // The output is read, so the slot is free; take up the next album
-                // waiting its turn, if any.
-                root.countryBusy = false
-                root.runQueuedCountry()
-            }
+            onStreamFinished: root.finishCountryProbe(countryProbe.timedOut ? "" : this.text)
         }
+        // FailedToStart never reaches the collector. Finish with no country and
+        // let the queue move on instead of leaving the playing album's flag
+        // waiting forever.
+        onRunningChanged: {
+            if (running) return
+            root.finishCountryProbe("")
+            root.runQueuedCountry()
+        }
+    }
+
+    Timer {
+        id: countryProbeTimeout
+        interval: 30000
+        repeat: false
+        onTriggered: {
+            if (!root.countryBusy) return
+            // The probe is stuck. Kill it and finish as a miss when the process
+            // actually ends; killing first keeps the queue from starting a
+            // second probe on top of the one that is still alive.
+            countryProbe.timedOut = true
+            countryProbe.running = false
+        }
+    }
+
+    // A scan that never started has no output to parse. Drop the batch without
+    // caching empty comments for files that were never read, and tell the editor
+    // the request is over so it is not left waiting.
+    function abortCommentScan() {
+        if (!root.commentBusy) return
+        var id = root.commentActive
+        root.commentActive = 0
+        root.commentBatch = []
+        root.commentBusy = false
+        root.commentsLoaded(id)
+        root.runNextCommentRequest()
     }
 
     Process {
@@ -1733,6 +1856,9 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: root.finishCommentScan(this.text)
         }
+        // Same failed-start guard as the rest: `sh` missing must not leave
+        // commentBusy true for the rest of the session.
+        onRunningChanged: if (!running && root.commentBusy) root.abortCommentScan()
     }
 
     // Track numbers arrive as "3" or "3/12"; discs as "1" or "1/2".

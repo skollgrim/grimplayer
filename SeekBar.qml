@@ -2,12 +2,13 @@ pragma ComponentBehavior: Bound
 // The progress bar, as one control.
 //
 // Same reason as TransportRow and VolumeControl: the panel places the seek bar
-// in three arrangements (inline or stacked in the thin strip's column, stretched
-// edge to edge under the cover band, and as the strip's own top boundary), and
-// this is the one definition all three use. It owns no state of its own -- it
-// draws whatever progress it is handed and reports the fraction a drag lands on
-// -- so the panel keeps its scrub-then-release model (one MPD command per drag
-// instead of one per pixel) and all placements behave identically.
+// in four arrangements (on the artist's line, stacked in the thin strip's
+// column, as the strip's own top boundary, and as the reduced footer's whole
+// band), and this is the one definition all of them use. It owns no state of
+// its own -- it draws whatever progress it is handed and reports the fraction a
+// drag lands on -- so the panel keeps its scrub-then-release model (one MPD
+// command per drag instead of one per pixel) and all placements behave
+// identically.
 import QtQuick
 import qs.Commons
 
@@ -21,6 +22,10 @@ Item {
     // Seconds. Zero (nothing playing, or an unknown length) disables scrubbing,
     // so a drag on a dead bar does nothing rather than seeking to zero.
     property real duration: 0
+    // The bar's thickness in logical pixels, like every other size setting.
+    // Scaling happens here rather than in each placement, so the drawn bar and
+    // the slot reserved for it (implicitHeight) never disagree when uiScale is
+    // not 1.
     property real thickness: 3
     // The strip-edge placement wants square ends so the bar meets both window
     // edges; the other placements keep the usual rounded caps.
@@ -34,9 +39,13 @@ Item {
     property bool showHandle: true
     property bool showPreview: true
     // A thin visual bar still needs a comfortable grab target. Zero keeps the
-    // mouse area exactly on the drawn bar; a positive value grows it around the
-    // same centre without changing what is painted.
+    // mouse area exactly on the drawn bar; a positive value grows it without
+    // changing what is painted, centred on the bar unless hitBelow is set.
     property real hitHeight: 0
+    // Grow the grab area downwards from the bar's top instead of around its
+    // centre. The strip-edge placement wants this: above it is pane content, so
+    // a centred target would steal clicks from the list behind the strip.
+    property bool hitBelow: false
     // Injected by the panel: the one clock format used everywhere else, so the
     // preview reads "1:23" rather than a second implementation of it.
     property var formatTime: function (seconds) { return String(Math.floor(seconds || 0)) }
@@ -52,11 +61,16 @@ Item {
         ? seekArea.scrubFraction
         : Math.max(0, Math.min(1, progress))
 
+    // The thickness actually painted. Everything inside the bar uses this
+    // rather than the raw setting, so a scaled interface draws and reserves the
+    // same bar.
+    readonly property int thicknessPx: Math.max(1, Math.round(root.thickness * root.uiScale))
+
     // The bar's slot. The thickness sets it once the bar is thick enough to
     // need the room: a thick bar keeps a couple of pixels of air above and
     // below so it never crowds the elapsed time above it, while the thin rungs
     // still sit in the original 14px slot rather than shrinking it.
-    implicitHeight: Math.max(Math.round(14 * uiScale), root.thickness + Math.round(4 * uiScale))
+    implicitHeight: Math.max(Math.round(14 * uiScale), root.thicknessPx + Math.round(4 * uiScale))
 
     // The fill's drawn width. A rounded fill narrower than its own cap turns
     // into a one-pixel hairline at the start of a track, which reads as a
@@ -66,23 +80,23 @@ Item {
     readonly property real fillWidth: {
         var exact = Math.max(0, Math.min(1, root.shown)) * root.width
         if (root.square || exact <= 0) return exact
-        return Math.min(root.width, Math.max(root.thickness, exact))
+        return Math.min(root.width, Math.max(root.thicknessPx, exact))
     }
 
     Rectangle {
         objectName: "seekTrack"
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        height: root.thickness
-        radius: root.square ? 0 : root.thickness / 2
+        height: root.thicknessPx
+        radius: root.square ? 0 : root.thicknessPx / 2
         color: root.theme ? Util.alpha(root.theme.foreground, 0.14) : Util.alpha(Color.foreground, 0.14)
     }
     Rectangle {
         objectName: "seekFill"
         anchors.verticalCenter: parent.verticalCenter
         width: root.fillWidth
-        height: root.thickness
-        radius: root.square ? 0 : root.thickness / 2
+        height: root.thicknessPx
+        radius: root.square ? 0 : root.thicknessPx / 2
         color: root.theme ? root.theme.accent : Color.accent
     }
 
@@ -139,7 +153,9 @@ Item {
         objectName: "seekArea"
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        // Placed by hand rather than centred with an anchor, so hitBelow can
+        // flip the growth direction without toggling anchors at runtime.
+        y: root.hitBelow ? 0 : (parent.height - height) / 2
         height: root.hitHeight > 0
             ? Math.max(parent.height, Math.round(root.hitHeight * root.uiScale))
             : parent.height

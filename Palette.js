@@ -76,20 +76,6 @@ function greyLightness(v) {
     return cbrt(srgbToLinear(v))
 }
 
-function rgbToHsl(rgb) {
-    var r = rgb.r, g = rgb.g, b = rgb.b
-    var max = Math.max(r, g, b), min = Math.min(r, g, b)
-    var l = (max + min) / 2
-    if (max === min) return { h: 0, s: 0, l: l }
-    var d = max - min
-    var s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
-    var h
-    if (max === r) h = (g - b) / d + (g < b ? 6 : 0)
-    else if (max === g) h = (b - r) / d + 2
-    else h = (r - g) / d + 4
-    return { h: h / 6, s: s, l: l }
-}
-
 // Relative luminance, for the contrast ratio. This is the WCAG term, applied to
 // linear-light channels; luminance() below is a cheap luma used only to scale
 // the ground's lightness away from the middle of the range.
@@ -245,19 +231,24 @@ function ensureContrast(rgb, bg, minRatio, direction) {
 // `bg` is the ground the accent will actually be drawn on, not an assumed one,
 // so the 3:1 guard measures the real thing.
 function pickAccent(cs, light, bg) {
-    var best = null, bestRgb = null, bestScore = -1
+    // Only HSL's lightness is wanted here, so it is computed directly instead
+    // of converting each colour to a full hue/saturation object.
+    function hslLightness(rgb) {
+        return (Math.max(rgb.r, rgb.g, rgb.b) + Math.min(rgb.r, rgb.g, rgb.b)) / 2
+    }
+    var bestRgb = null, bestScore = -1
     for (var i = 0; i < cs.length; i++) {
-        var hsl = rgbToHsl(cs[i])
         var c = chroma(cs[i])
         if (c < 0.03) continue
-        var score = c * (1 - Math.abs(hsl.l - 0.5) * 2) * (1 + Math.min(c, 0.3))
-        if (score > bestScore) { bestScore = score; best = hsl; bestRgb = cs[i] }
+        var score = c * (1 - Math.abs(hslLightness(cs[i]) - 0.5) * 2)
+            * (1 + Math.min(c, 0.3))
+        if (score > bestScore) { bestScore = score; bestRgb = cs[i] }
     }
     if (bestScore < 0) {
         for (var j = 0; j < cs.length; j++) {
-            var hsl2 = rgbToHsl(cs[j])
-            var score2 = chroma(cs[j]) * (1 - Math.abs(hsl2.l - 0.5) * 2)
-            if (score2 > bestScore) { bestScore = score2; best = hsl2; bestRgb = cs[j] }
+            var score2 = chroma(cs[j])
+                * (1 - Math.abs(hslLightness(cs[j]) - 0.5) * 2)
+            if (score2 > bestScore) { bestScore = score2; bestRgb = cs[j] }
         }
     }
     if (!bestRgb || chroma(bestRgb) < 0.04) {

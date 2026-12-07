@@ -127,13 +127,13 @@ Item {
             adaptive: prefs.adaptiveColors,
             hasArt: cover.hasArt,
             paletteSource: String(cover.paletteSource || ""),
-            paletteSize: cover.palette ? cover.palette.length : 0,
+            paletteSize: cover.coverColors ? cover.coverColors.length : 0,
             noArt: cover.noArt
         }, source, theme.cachedPalette(source))
         if (decision.action === PaletteSync.DERIVED)
             theme.applyDerived(decision.palette)
         else if (decision.action === PaletteSync.APPLY)
-            theme.apply(cover.palette, source)
+            theme.apply(cover.coverColors, source)
         else if (decision.action === PaletteSync.RESET)
             theme.reset()
         // HOLD leaves the previous palette up until the new cover's pass lands.
@@ -783,7 +783,10 @@ Item {
     // the transport's centre line -- does not move.
     readonly property int seekEdgeInset: LayoutMath.seekEdgeInset(
         prefs.seekThickness, prefs.uiScale)
-    readonly property int seekEdgeHeight: Math.max(1, prefs.seekThickness)
+    // The drawn edge bar's height. Scaled here because the bar is anchored to a
+    // fixed height rather than sized by its implicit slot.
+    readonly property int seekEdgeHeight: Math.max(1,
+        Math.round(prefs.seekThickness * prefs.uiScale))
     // The reduced footer's single square band. It takes the same height as every
     // other placement of the seeker, so the Seeker height row edits it directly;
     // only the top gap stands down, leaving no empty slot above the fill.
@@ -794,7 +797,8 @@ Item {
     // They read it from here, so a change to the strip's height cannot leave a
     // notice sitting on top of it. Inline progress gives back the clock's row;
     // a taller seeker adds its extra height while it sits in the row, but as the
-    // strip's edge it claims only its inset and leaves the text row alone.
+    // strip's edge it claims only its inset and leaves the text row alone. Edge
+    // keeps the stacked base because its clock still has a line of its own.
     // Hiding the bar drops the height to zero so the panes, the album view and the
     // readouts reclaim the space instead of leaving an empty footer band. Karaoke
     // starts with the bar off but can show it for this session with Alt+P, so it
@@ -2655,10 +2659,11 @@ Item {
                             }
                         }
 
-                        // Two progress arrangements live in the column: the older
-                        // stacked one, and the clock-only line kept for the edge.
-                        // Inline progress is on the artist's line above, so this
-                        // stack stands down while that is the arrangement on show.
+                        // The stacked seeker and the edge's clock-only line live
+                        // in this stack. Inline progress puts the seeker on the
+                        // artist line above, so the stack stands down there;
+                        // Edge forces inline geometry but shows the clock line
+                        // instead of the inline row, so it keeps the stack.
                         StackLayout {
                             Layout.fillWidth: true
                             // A StackLayout takes its implicit height from the
@@ -2780,6 +2785,11 @@ Item {
                     formatTime: root.formatTime
                     square: true
                     previewBelow: true
+                    // The drawn bar is thin at the low rungs; grow the grab
+                    // target down into the strip so it stays draggable without
+                    // stealing clicks from the panes above.
+                    hitHeight: 16
+                    hitBelow: true
                     onSeekRequested: function (fraction) { root.seekToFraction(fraction) }
                 }
 
@@ -2796,7 +2806,7 @@ Item {
                     uiScale: prefs.uiScale
                     progress: root.progress
                     duration: root.duration
-                    thickness: root.seekerOnlyHeight
+                    thickness: prefs.seekThickness
                     formatTime: root.formatTime
                     square: true
                     showHandle: false

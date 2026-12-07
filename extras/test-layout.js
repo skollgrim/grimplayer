@@ -501,19 +501,23 @@ check("stripHeight: the seeker edge claims only its inset", () => {
     // text row, so a taller seeker must not grow the row itself -- only the
     // inset above it. Growth below the clock is what made the gap widen.
     assert.equal(Layout.stripHeight(true, 25, 1, true),
-        66 + Layout.seekEdgeInset(25, 1))
+        84 + Layout.seekEdgeInset(25, 1))
     assert.equal(Layout.stripHeight(false, 25, 1, true),
         84 + Layout.seekEdgeInset(25, 1))
 })
 
-check("stripHeight: the seeker edge keeps the row's height", () => {
+check("stripHeight: the seeker edge keeps the stacked band", () => {
+    // Edge is not the inline arrangement even when the stored inline choice is
+    // on: it forces inline geometry, but its clock still has a line, so it must
+    // keep the stacked base or switching from Bar to Edge would shrink the
+    // strip while adding a bar.
     var cases = [
         [false, 9, 1], [true, 9, 1], [true, 15, 1],
         [true, 9, 1.25], [false, 15, 1.15], [true, 25, 1]
     ]
     for (var i = 0; i < cases.length; i++) {
         var c = cases[i]
-        var base = Math.round((c[0] ? 66 : 84) * c[2])
+        var base = Math.round(84 * c[2])
         var edged = Layout.stripHeight(c[0], c[1], c[2], true)
         assert.equal(edged - base, Layout.seekEdgeInset(c[1], c[2]))
     }

@@ -30,9 +30,10 @@ Item {
         Paths.stateDir(Quickshell.env("XDG_STATE_HOME"), Quickshell.env("HOME"))
     readonly property string statePath: stateDir + "/palettes.json"
 
-    // Quickshell.Io cannot make a directory, so the mkdir below has to run
-    // before the first write. Writes are blocked until it reports back rather
-    // than raced against it; a save into a missing directory is lost silently.
+    // The mkdir below is shared with the rest of the plugin's state files.
+    // FileView creates missing parents on its own, so this is not a correctness
+    // gate: while it runs, `blockWrites` below makes any save synchronous, and a
+    // mkdir that could not start is treated as done for the same reason.
     property bool stateDirReady: false
 
     // A hit is a use. Without this a cover that comes back on every restart
@@ -56,8 +57,13 @@ Item {
         return entry.palette
     }
 
+    // A plain lookup: asking whether something is cached must not count as a
+    // use or schedule a write. `get` is the one that refreshes recency.
     function has(source) {
-        return root.get(source) !== null
+        var key = source ? String(source) : ""
+        if (!key) return false
+        var entry = root.cache[key]
+        return !!entry && !!entry.palette
     }
 
     // The four tokens worth keeping, or null when any of them is not a colour.
@@ -151,11 +157,14 @@ Item {
     }
 
     // `mkdir -p` in argv form: no shell to quote for, and idempotent, so running
-    // it on every start costs nothing once the directory exists.
+    // it on every start costs nothing once the directory exists. If the binary
+    // cannot be started at all, a FileView write still creates the directory, so
+    // the save is allowed through instead of waiting forever.
     Process {
         id: mkdirProc
         running: true
         command: ["mkdir", "-p", root.stateDir]
+        onRunningChanged: if (!running && !root.stateDirReady) root.stateDirReady = true
         onExited: root.stateDirReady = true
     }
 

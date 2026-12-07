@@ -194,12 +194,24 @@ TestCase {
             entries["file:///cover-" + i + ".jpg"] = { "at": i, "palette": paletteA }
         palettes.load(JSON.stringify({ "version": 2, "entries": entries }))
         // cover-1 is the oldest, but reading it makes it the newest use.
-        verify(palettes.has("file:///cover-1.jpg"))
+        verify(palettes.get("file:///cover-1.jpg") !== null)
         palettes.put("file:///new.jpg", paletteB)
         compare(Object.keys(palettes.cache).length, 48)
         verify(palettes.has("file:///cover-1.jpg"), "the replayed cover survives")
         verify(palettes.cache["file:///cover-2.jpg"] === undefined,
             "the next oldest is evicted instead")
+    }
+
+    function test_asking_whether_something_is_cached_does_not_make_it_recent() {
+        var entries = {}
+        for (var i = 1; i <= 48; i++)
+            entries["file:///cover-" + i + ".jpg"] = { "at": i, "palette": paletteA }
+        palettes.load(JSON.stringify({ "version": 2, "entries": entries }))
+        verify(palettes.has("file:///cover-1.jpg"))
+        palettes.put("file:///new.jpg", paletteB)
+        // A presence check is read-only, so cover-1 is still the oldest and goes.
+        verify(palettes.cache["file:///cover-1.jpg"] === undefined)
+        verify(palettes.cache["file:///cover-2.jpg"] !== undefined)
     }
 
     // ---- theme delegation ---------------------------------------------------

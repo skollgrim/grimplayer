@@ -122,11 +122,11 @@ Item {
     // sixteen colours: enough for a small vivid detail to hold its own cluster
     // instead of being averaged into a neighbouring one, at one split level more
     // than eight; rescaleSize is the recommended shrink that keeps the pass
-    // cheap. The panel watches `palette` and folds it into its theme.
+    // cheap. The panel watches `coverColors` and folds it into its theme.
     property string quantizeSource: ""
 
-    // Which resolved source `palette` was quantized from, or "" while the pass
-    // for the cover now on screen is still running. `palette` is the quantizer's
+    // Which resolved source `coverColors` was quantized from, or "" while the pass
+    // for the cover now on screen is still running. `coverColors` is the quantizer's
     // colour list and keeps the previous cover's answer until the new pass
     // lands, so the panel must not treat it as belonging to `resolvedSource`
     // just because both are non-empty: doing so stores the old album's colours
@@ -138,7 +138,7 @@ Item {
     // asks for the theme to be updated, so the two cannot disagree about which
     // cover the colours belong to.
     function notePalette() {
-        root.paletteSource = (root.palette && root.palette.length > 0)
+        root.paletteSource = (root.coverColors && root.coverColors.length > 0)
             ? root.quantizeSource : ""
     }
 
@@ -177,7 +177,9 @@ Item {
         rescaleSize: 48
     }
 
-    readonly property var palette: quantizer.colors
+    // Named `coverColors`, not `palette`: Item already has a `palette` property
+    // and shadowing it makes qmllint warn on every build.
+    readonly property var coverColors: quantizer.colors
 
     // Real cover, as opposed to the placeholder the CD is drawn for. The
     // panel only recolours on a Ready image, so the flash through Loading when
@@ -257,10 +259,15 @@ Item {
     readonly property int maxCachedCovers: 150
     property var coverAccess: ({})
 
+    // A use of a cached cover. Only call this when one is actually shown or
+    // written: computing a cache path during the probe must not count, or an
+    // album looked at once would keep a slot (and a map entry with no file
+    // behind it) that a cover actually in the cache needs.
     function markAccess(dir) {
         if (!dir) return
         if (!root.coverAccess) root.coverAccess = ({})
         root.coverAccess[dir] = Date.now()
+        root.pruneCacheIfNeeded()
     }
 
     // One pass drops every file it evicts with a single `rm -f`: the paths are
@@ -277,7 +284,7 @@ Item {
     // ffmpeg opens its output before it can know the file holds a picture, so a
     // failed run can leave a partial JPEG behind. A success renames the temporary
     // into the cache; a failure queues it here instead, or a long session
-    // collects hidden temp files that the cover prune never looks at.
+    // collects hidden temp files that the in-memory prune never sees.
     property var tempDrops: []
 
     Process {
@@ -344,15 +351,13 @@ Item {
 
     // FNV-1a naming lives in Covers.js, shared with the service so a cover the
     // user clears there deletes the same cached file this loads. See that file.
+    // Paths are pure: recency is recorded where a file is shown or written, not
+    // where a candidate name is merely built for the probe.
     function cachedCover(dir) {
-        root.markAccess(dir)
-        root.pruneCacheIfNeeded()
         return root.cacheDir + "/" + Covers.fileName(dir)
     }
 
     function onlineCover(dir) {
-        root.markAccess(dir)
-        root.pruneCacheIfNeeded()
         return root.cacheDir + "/" + Covers.onlineFileName(dir)
     }
 
@@ -512,6 +517,7 @@ Item {
                              "-an", "-map", "0:v:0", "-frames:v", "1",
                              "-c:v", "mjpeg", "-q:v", "3",
                              root.extractTemp]
+        extractor.sawExit = false
         extractor.running = true
     }
 
@@ -530,7 +536,15 @@ Item {
         id: extractor
         running: false
         command: []
-        onExited: function (exitCode) {
+        // Quickshell's Process emits runningChanged but not exited when it
+        // cannot be started (FailedToStart). Seeing a run end with no exit is
+        // treated as failure so the probe does not wedge on missing ffmpeg.
+        property bool sawExit: false
+        onRunningChanged: if (!running && !sawExit && root.extractingDir !== "") handleExit(-1)
+        onExited: function (exitCode) { handleExit(exitCode) }
+        function handleExit(exitCode) {
+            if (sawExit) return
+            sawExit = true
             var dir = root.extractingDir
             if (exitCode !== 0) {
                 // The audio was not under the name ffmpeg was given -- the usual
@@ -562,6 +576,7 @@ Item {
             // Clean exit: the picture is whole, in the temporary. Move it onto the
             // cache path now, so the Image only ever opens a finished file.
             extractMover.command = ["mv", "-f", root.extractTemp, root.cachedCover(dir)]
+            extractMover.sawExit = false
             extractMover.running = true
         }
     }
@@ -574,7 +589,12 @@ Item {
         id: extractMover
         running: false
         command: []
-        onExited: function (exitCode) {
+        property bool sawExit: false
+        onRunningChanged: if (!running && !sawExit && root.extractingDir !== "" && !extractor.running) handleExit(-1)
+        onExited: function (exitCode) { handleExit(exitCode) }
+        function handleExit(exitCode) {
+            if (sawExit) return
+            sawExit = true
             var dir = root.extractingDir
             // A failed rename leaves the picture in the temporary, so drop it
             // before the path is forgotten.
@@ -582,6 +602,9 @@ Item {
             root.extractingDir = ""
             root.extractTemp = ""
             if (exitCode === 0) {
+                // Count the new file even when the selection moved on before it
+                // landed; otherwise the next prune would have no record of it.
+                root.markAccess(dir)
                 // The picture landed while this album was still the one on screen.
                 // If the selection moved on, showCached's own loadedDir check makes
                 // this a no-op anyway.
@@ -690,6 +713,9 @@ Item {
                 root.runQueuedOnline()
                 return
             }
+            // The download is on disk now, so it is a real cache entry from
+            // this point on even if the user has already moved to another album.
+            root.markAccess(dir)
             // The album may have been cleared while the fetch was in flight; a
             // deliberate removal outranks a store's guess, the same as in
             // startOnlineFetch before the request went out.
@@ -1437,6 +1463,16 @@ Item {
                 if (status === Image.Ready) {
                     root.resolving = false
                     root.foundArt = true
+                    // Only a cache-backed cover is an LRU use. A sidecar or an
+                    // embedded-by-override path has no file in the cache to keep
+                    // alive, and recording it would let it displace a real entry.
+                    var shownDir = root.loadedDir
+                    if (shownDir) {
+                        var shown = String(art.source)
+                        if (shown === Covers.fileUrl(root.cachedCover(shownDir))
+                                || shown === Covers.fileUrl(root.onlineCover(shownDir)))
+                            root.markAccess(shownDir)
+                    }
                     // The quantizer's cue to run: the picture it has to read is now
                     // the one on screen. Set here rather than left on imageSource so
                     // the colour pass is not run once per candidate the walk tries.

@@ -295,17 +295,22 @@ function seekerOnlyHeight(seekThickness, uiScale) {
     return Math.max(1, Math.round(asNumber(seekThickness) * ui))
 }
 
-// Height of the now-playing strip. Inline progress removes the clock's own row,
-// so the strip gives that space back instead of holding an empty band. Above a
-// 9px seeker the bar's slot grows, and the strip grows with it so the title keeps
-// the same breathing room instead of being pushed towards the top edge. Seeker
-// as edge is different: the bar is an overlay on the strip's top edge, not a
-// line inside the row, so its inset below is the whole claim. Growing the text
-// row as well would leave the clock floating above a widening gap. The optional
-// top pad is air above the title: it grows the band and is inset from the
-// content row by the same amount, so the transport does not shift down.
+// Height of the now-playing strip. Inline progress removes its progress row
+// when that arrangement is actually on show, so the strip gives that space back
+// instead of holding an empty band. The edge placement also asks for inline
+// geometry, but its bar is an overlay and its clock keeps a line of its own, so
+// it keeps the stacked base and grows only by the edge inset -- otherwise
+// switching from a stacked bar to the edge would make the strip shorter.
+// Above a 9px seeker the bar's slot grows, and the strip grows with it so the
+// title keeps the same breathing room instead of being pushed towards the top
+// edge. Seeker as edge is different: the bar is an overlay on the strip's top
+// edge, not a line inside the row, so its inset below is the whole claim.
+// Growing the text row as well would leave the clock floating above a widening
+// gap. The optional top pad is air above the title: it grows the band and is
+// inset from the content row by the same amount, so the transport does not
+// shift down.
 function stripHeight(inline, seekThickness, uiScale, seekEdge, topPad) {
-    var base = inline ? 66 : 84
+    var base = (inline && !seekEdge) ? 66 : 84
     var extra = seekEdge ? 0 : Math.max(0, Math.round(asNumber(seekThickness)) - 9)
     var plain = Math.round((base + extra) * (asNumber(uiScale) || 1))
     return plain + (seekEdge ? seekEdgeInset(seekThickness, uiScale) : 0)
