@@ -62,6 +62,22 @@ Item {
         // it off the panes and album view reclaim the strip's height.
         property bool showNowPlayingBar: true
 
+        // How the track names itself. "stacked" keeps the title above its artist;
+        // "single" joins them on one line as Artist - Title, giving the strip back
+        // the row the second line used to take.
+        property string stripLayout: "stacked"
+
+        // Whether the artist line opens with the release's country flag. On by
+        // default; off leaves the line starting at the name.
+        property bool stripFlag: true
+
+        // The two halves of the track name can take the foreground ink on their
+        // own. This is emphasis, not weight: both always draw at normal weight,
+        // and the switch only decides whether a half matches the title's brighter
+        // voice or stays muted. Both start on, so the line reads as one name.
+        property bool stripArtistEmphasis: true
+        property bool stripTitleEmphasis: true
+
         // Year prefix on the albums pane, from the tracks' Date tags.
         property bool albumYears: true
 
@@ -491,7 +507,7 @@ Item {
     function saveNow() {
         var out = {}
         // Only real properties, not the id or the functions hanging off it.
-        var keys = ["musicDir", "wrapAround", "seekThickness", "stripTopGap", "showNowPlayingBar", "albumYears",
+        var keys = ["musicDir", "wrapAround", "seekThickness", "stripTopGap", "showNowPlayingBar", "stripLayout", "stripFlag", "stripArtistEmphasis", "stripTitleEmphasis", "albumYears",
                     "playingMarker", "adaptiveColors", "fetchCovers",
                     "keyboardStyle", "rowSpacing", "findPlace",
                     "findScale", "rowSeparators",
@@ -566,6 +582,16 @@ Item {
     // the panel.
     function applyStored(obj) {
         if (!obj || typeof obj !== "object") return
+        // The strip's two switches were briefly called Bold artist and Bold
+        // title. Their names now say what the switch really does -- choose the
+        // brighter ink or the muted one -- so an existing choice moves across
+        // rather than being forgotten under the old keys.
+        if (obj.stripArtistEmphasis === undefined
+                && typeof obj.stripArtistBold === "boolean")
+            obj.stripArtistEmphasis = obj.stripArtistBold
+        if (obj.stripTitleEmphasis === undefined
+                && typeof obj.stripTitleBold === "boolean")
+            obj.stripTitleEmphasis = obj.stripTitleBold
         // A file written before the cover gained modes stored the band as a
         // boolean. Keep that choice: true means the band and false means off,
         // rather than letting the value fail the type check and fall back to the
@@ -925,6 +951,10 @@ Item {
     readonly property int seekThickness: store.seekThickness
     readonly property int stripTopGap: store.stripTopGap
     readonly property bool showNowPlayingBar: store.showNowPlayingBar
+    readonly property string stripLayout: store.stripLayout
+    readonly property bool stripFlag: store.stripFlag
+    readonly property bool stripArtistEmphasis: store.stripArtistEmphasis
+    readonly property bool stripTitleEmphasis: store.stripTitleEmphasis
     readonly property bool albumYears: store.albumYears
     readonly property string playingMarker: store.playingMarker
     readonly property string coverDecodeSize: store.coverDecodeSize
@@ -1372,6 +1402,42 @@ Item {
             label: "Now playing bar",
             hint: "Show the title, seek bar and transport footer; Alt+P toggles it. Karaoke starts without it and toggles its own session state",
             options: [false, true]
+        },
+        {
+            key: "stripLayout",
+            section: "nowPlaying",
+            label: "Track line",
+            hint: "Stacked puts the title above the artist; Artist - Title joins them on one line and shortens the strip. Only stands it down with the rest of the footer",
+            options: ["stacked", "single"],
+            format: function (v) { return v === "single" ? "Artist - Title" : "Stacked" },
+            dependsOn: function () { return !store.stripSeekerOnly }
+        },
+        {
+            key: "stripArtistEmphasis",
+            section: "nowPlaying",
+            label: "Artist emphasis",
+            hint: "Draw the artist in the title's brighter foreground ink; off leaves it muted. Both halves keep normal weight",
+            options: [false, true],
+            orderAfter: "stripLayout",
+            dependsOn: function () { return !store.stripSeekerOnly }
+        },
+        {
+            key: "stripTitleEmphasis",
+            section: "nowPlaying",
+            label: "Title emphasis",
+            hint: "Draw the title in the brighter foreground ink; off mutes it. Both halves keep normal weight",
+            options: [false, true],
+            orderAfter: "stripLayout",
+            dependsOn: function () { return !store.stripSeekerOnly }
+        },
+        {
+            key: "stripFlag",
+            section: "nowPlaying",
+            label: "Country flag",
+            hint: "Open the artist line with the release's country flag; off starts the line at the artist",
+            options: [false, true],
+            orderAfter: "stripLayout",
+            dependsOn: function () { return !store.stripSeekerOnly }
         },
         {
             key: "stripSeparator",

@@ -170,6 +170,10 @@ TestCase {
             fontSubtitle: "library", albumYears: "library",
             seekThickness: "nowPlaying", stripTopGap: "nowPlaying",
             showNowPlayingBar: "nowPlaying",
+            stripLayout: "nowPlaying",
+            stripFlag: "nowPlaying",
+            stripArtistEmphasis: "nowPlaying",
+            stripTitleEmphasis: "nowPlaying",
             iconSize: "nowPlaying", fontTitle: "nowPlaying",
             fontBody: "nowPlaying", stripSeparator: "nowPlaying", seekerStyle: "nowPlaying",
             progressInline: "nowPlaying", fontTime: "nowPlaying",
@@ -250,6 +254,58 @@ TestCase {
         compare(config.showNowPlayingBar, false)
         config.applyStored({ showNowPlayingBar: "nope" })
         compare(config.showNowPlayingBar, false, "an invalid value should be ignored")
+    }
+
+    // The strip starts with the title above the artist. A stored one-line choice
+    // must survive, and a value the row does not offer is ignored.
+    function test_strip_layout_starts_stacked_and_round_trips() {
+        var e = entryFor("stripLayout")
+        compare(e.label, "Track line")
+        compare(config.codeDefaults.stripLayout, "stacked")
+        compare(config.stripLayout, "stacked")
+        compare(config.optionText(e, "single"), "Artist - Title")
+        config.applyStored({ stripLayout: "single" })
+        compare(config.stripLayout, "single")
+        config.applyStored({ stripLayout: "sideways" })
+        compare(config.stripLayout, "single", "an invalid value should be ignored")
+    }
+
+    // The strip shows the release's country flag by default. It can be hidden
+    // without changing the track, and a stored value the switch does not offer
+    // is ignored.
+    function test_strip_flag_starts_on_and_round_trips() {
+        var e = entryFor("stripFlag")
+        compare(e.label, "Country flag")
+        compare(config.codeDefaults.stripFlag, true)
+        compare(config.stripFlag, true)
+        config.applyStored({ stripFlag: false })
+        compare(config.stripFlag, false)
+        config.applyStored({ stripFlag: "nope" })
+        compare(config.stripFlag, false, "an invalid value should be ignored")
+    }
+
+    // The one-line track name starts with both halves in the foreground voice.
+    // Each row can be muted by itself, and the old Bold names migrate across.
+    function test_strip_emphasis_rows_start_on_and_switch_separately() {
+        var artist = entryFor("stripArtistEmphasis")
+        var title = entryFor("stripTitleEmphasis")
+        compare(artist.label, "Artist emphasis")
+        compare(title.label, "Title emphasis")
+        compare(config.codeDefaults.stripArtistEmphasis, true)
+        compare(config.codeDefaults.stripTitleEmphasis, true)
+        compare(config.stripArtistEmphasis, true)
+        compare(config.stripTitleEmphasis, true)
+        config.applyStored({ stripArtistEmphasis: false })
+        compare(config.stripArtistEmphasis, false)
+        compare(config.stripTitleEmphasis, true, "artist ink should not move the title")
+        config.applyStored({ stripTitleEmphasis: false })
+        compare(config.stripArtistEmphasis, false)
+        compare(config.stripTitleEmphasis, false)
+        config.applyStored({ stripArtistEmphasis: "nope" })
+        compare(config.stripArtistEmphasis, false, "an invalid value should be ignored")
+        config.applyStored({ stripArtistBold: true, stripTitleBold: true })
+        compare(config.stripArtistEmphasis, true, "the old artist switch should migrate")
+        compare(config.stripTitleEmphasis, true, "the old title switch should migrate")
     }
 
     // The strip rule shares the pane rules' width but has its own switch, so it

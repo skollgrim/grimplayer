@@ -297,10 +297,12 @@ function seekerOnlyHeight(seekThickness, uiScale) {
 
 // Height of the now-playing strip. Inline progress removes its progress row
 // when that arrangement is actually on show, so the strip gives that space back
-// instead of holding an empty band. The edge placement also asks for inline
-// geometry, but its bar is an overlay and its clock keeps a line of its own, so
-// it keeps the stacked base and grows only by the edge inset -- otherwise
-// switching from a stacked bar to the edge would make the strip shorter.
+// instead of holding an empty band. The one-line track layout removes the title
+// row in the same way, whether the seeker shares that line or sits below it. The
+// edge placement also asks for inline geometry, but its bar is an overlay and
+// its clock keeps a line of its own, so it keeps the stacked base and grows only
+// by the edge inset -- otherwise switching from a stacked bar to the edge would
+// make the strip shorter.
 // Above a 9px seeker the bar's slot grows, and the strip grows with it so the
 // title keeps the same breathing room instead of being pushed towards the top
 // edge. Seeker as edge is different: the bar is an overlay on the strip's top
@@ -309,8 +311,13 @@ function seekerOnlyHeight(seekThickness, uiScale) {
 // gap. The optional top pad is air above the title: it grows the band and is
 // inset from the content row by the same amount, so the transport does not
 // shift down.
-function stripHeight(inline, seekThickness, uiScale, seekEdge, topPad) {
-    var base = (inline && !seekEdge) ? 66 : 84
+function stripHeight(inline, seekThickness, uiScale, seekEdge, topPad, singleLine) {
+    // The one-line track layout gives back the row the title used to own: 18px
+    // in either arrangement, so Inline keeps one line and the stacked and edge
+    // arrangements keep two. The caller only asks for it while the strip is
+    // actually drawn, so no separate guard is needed here.
+    var base = (inline && !seekEdge) ? (singleLine ? 48 : 66)
+        : (singleLine ? 66 : 84)
     var extra = seekEdge ? 0 : Math.max(0, Math.round(asNumber(seekThickness)) - 9)
     var plain = Math.round((base + extra) * (asNumber(uiScale) || 1))
     return plain + (seekEdge ? seekEdgeInset(seekThickness, uiScale) : 0)

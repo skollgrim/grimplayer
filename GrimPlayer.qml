@@ -805,10 +805,23 @@ Item {
     // reads its own flag rather than the saved preference.
     readonly property bool nowPlayingBarVisible: root.karaokeView
         ? root.karaokeBarVisible : prefs.showNowPlayingBar
+    // The optional one-line track layout: Artist - Title on a single row instead
+    // of the title above its artist. Progress still decides whether the seeker
+    // shares that row or keeps its own below it.
+    readonly property bool stripSingleLine: prefs.stripLayout === "single"
+    // Room the track line may take when the seeker shares it. The one-line form
+    // carries both names, so it may claim more of the strip than the artist line
+    // was allowed; a long pair still elides before the seeker is crowded out.
+    readonly property int stripLineMax: Math.round(Math.min(
+        (root.stripSingleLine ? 620 : 360) * prefs.uiScale,
+        window.width * (root.stripCompact
+            ? (root.stripSingleLine ? 0.42 : 0.26)
+            : (root.stripSingleLine ? 0.46 : 0.30))))
     readonly property int stripHeight: root.nowPlayingBarVisible
         ? (prefs.stripSeekerOnly ? root.seekerOnlyHeight
             : LayoutMath.stripHeight(prefs.progressInline, prefs.seekThickness,
-                prefs.uiScale, prefs.stripSeekEdge, root.stripTopPad))
+                prefs.uiScale, prefs.stripSeekEdge, root.stripTopPad,
+                root.stripSingleLine))
         : 0
     // The separator is a quiet hairline in the shared rule colour and width. It
     // has its own switch, so it cannot borrow coverPaneRule, and it stands down
@@ -1870,10 +1883,23 @@ Item {
         tagOpen = true
     }
 
-    // The flag for the release currently playing. Empty for an album with no
-    // country, and for one tagged Worldwide, where the service substitutes a
-    // globe because there is no territory to draw a flag for.
-    readonly property string nowPlayingFlag: mpd ? mpd.flagEmoji(mpd.playingCountry) : ""
+    // The flag for the release currently playing. Empty when the strip's flag
+    // switch is off, for an album with no country, and for one tagged Worldwide,
+    // where the service substitutes a globe because there is no territory to
+    // draw a flag for.
+    readonly property string nowPlayingFlag: mpd && prefs.stripFlag
+        ? mpd.flagEmoji(mpd.playingCountry) : ""
+
+    // The one-line form of the strip's track name is drawn as two runs so Artist
+    // emphasis and Title emphasis can mute either half independently. Both stay
+    // at normal weight; the switches only choose muted ink or the foreground. The
+    // idle answer is the same subtitle the second line would show, so the single
+    // row still explains an empty player rather than leaving only "Nothing playing".
+    readonly property bool stripHasTrack: !!(root.mpd && root.mpd.current && root.mpd.current.file)
+    readonly property string nowPlayingArtist: root.stripHasTrack
+        ? (root.mpd.current.Artist || root.mpd.current.AlbumArtist || "Unknown artist") : ""
+    readonly property string nowPlayingTitle: root.stripHasTrack
+        ? (root.mpd.current.Title || root.mpd.current.file) : ""
 
     // ---- elapsed time, interpolated locally ----
     // `time` is deliberately not an idle subsystem, so subscribing to it would
@@ -2587,48 +2613,124 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
+                            // Hidden by the one-line layout, which draws the title
+                            // beside its artist on the row below instead.
+                            visible: !root.stripSingleLine
                             text: root.mpd && root.mpd.current && root.mpd.current.Title
                                 ? root.mpd.current.Title : "Nothing playing"
-                            color: theme.foreground
+                            color: prefs.stripTitleEmphasis ? theme.foreground : theme.muted
                             font.pixelSize: Math.round((root.themeFont.title + prefs.fontTitle) * prefs.uiScale)
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Normal
                             elide: Text.ElideRight
                         }
 
                         // Artist and, when inline progress is on, the seeker share
                         // one line. That is what keeps the bar next to the name:
-                        // it starts just after the flag rather than after a fixed
+                        // it starts just after the name rather than after a fixed
                         // block or on a separate row. The artist gives way first,
                         // with its width capped and elided while the seeker sits
-                        // beside it, so a long name cannot crowd the bar out.
+                        // beside it, so a long name cannot crowd the bar out. The
+                        // one-line layout adds its own two-voice row in the same
+                        // place; with inline progress off it becomes the top row of
+                        // the shortened strip instead of the second.
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Math.round(8 * prefs.uiScale)
 
+                            // The country flag opens the artist line in every
+                            // layout: it belongs to the release, so it reads as a
+                            // prefix to who plays it rather than an aside after
+                            // the name. Kept out of the artist run so it stays
+                            // fixed while a long name elides.
+                            Text {
+                                visible: !root.stripSingleLine && root.stripHasTrack
+                                    && root.nowPlayingFlag !== ""
+                                text: root.nowPlayingFlag
+                                color: theme.muted
+                                font.pixelSize: Math.round(
+                                    (root.themeFont.body + prefs.fontBody) * prefs.uiScale)
+                                font.weight: Font.Normal
+                            }
+
                             Text {
                                 Layout.fillWidth: !inlineProgress.visible
                                 Layout.maximumWidth: inlineProgress.visible
-                                    ? Math.round(Math.min(360 * prefs.uiScale,
-                                        window.width * (root.stripCompact ? 0.26 : 0.30)))
+                                    ? root.stripLineMax
                                     : Number.POSITIVE_INFINITY
-                                // Artist only. The album is already the heading of the
-                                // middle pane, so repeating it here said nothing the
-                                // list does not, and the year prefix made the line
-                                // long enough to elide on a two-word artist.
+                                // Artist only in the stacked layout. The album is
+                                // already the heading of the middle pane, so
+                                // repeating it here said nothing the list does not,
+                                // and the year prefix made the line long enough to
+                                // elide on a two-word artist.
                                 //
-                                // The flag rides at the end of the same run rather than
-                                // in a column beside it: country is a fact about the
-                                // release, not about who plays it, so it reads as an
-                                // aside on the artist rather than a second attribute.
-                                // As part of the text it also elides with the name,
-                                // which a fixed-position flag would not.
+                                // The one-line layout draws its own two-voice row
+                                // below instead, so this line steps aside there.
+                                //
+                                // The flag stands before this run, so the name
+                                // starts after it and survives the flag staying
+                                // put when a long name elides.
+                                visible: !root.stripSingleLine
                                 text: root.mpd && root.mpd.current && root.mpd.current.file
                                     ? (root.mpd.current.Artist || root.mpd.current.AlbumArtist || "Unknown artist")
-                                        + (root.nowPlayingFlag ? "  " + root.nowPlayingFlag : "")
                                     : root.idleSubtitle
-                                color: theme.muted
+                                color: prefs.stripArtistEmphasis ? theme.foreground : theme.muted
                                 font.pixelSize: Math.round((root.themeFont.body + prefs.fontBody) * prefs.uiScale)
+                                font.weight: Font.Normal
                                 elide: Text.ElideRight
+                            }
+
+                            // The one-line track name. The artist and title are
+                            // separate runs so either can be muted on its own;
+                            // both always draw at normal weight, and the quiet
+                            // dash between them holds the two inks together.
+                            RowLayout {
+                                visible: root.stripSingleLine
+                                Layout.fillWidth: !inlineProgress.visible
+                                Layout.maximumWidth: inlineProgress.visible
+                                    ? root.stripLineMax
+                                    : Number.POSITIVE_INFINITY
+                                spacing: Math.round(6 * prefs.uiScale)
+
+                                Text {
+                                    visible: root.stripHasTrack && root.nowPlayingFlag !== ""
+                                    text: root.nowPlayingFlag
+                                    color: theme.muted
+                                    font.pixelSize: Math.round(
+                                        (root.themeFont.body + prefs.fontBody) * prefs.uiScale)
+                                    font.weight: Font.Normal
+                                }
+                                Text {
+                                    Layout.fillWidth: !root.stripHasTrack
+                                    Layout.maximumWidth: root.stripHasTrack
+                                        ? Math.round(root.stripLineMax * 0.46)
+                                        : Number.POSITIVE_INFINITY
+                                    text: root.stripHasTrack
+                                        ? root.nowPlayingArtist
+                                        : root.idleSubtitle
+                                    color: prefs.stripArtistEmphasis ? theme.foreground : theme.muted
+                                    font.pixelSize: Math.round(
+                                        (root.themeFont.body + prefs.fontBody) * prefs.uiScale)
+                                    font.weight: Font.Normal
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    visible: root.stripHasTrack
+                                    text: "–"
+                                    color: Util.alpha(theme.foreground, 0.45)
+                                    font.pixelSize: Math.round(
+                                        (root.themeFont.body + prefs.fontBody) * prefs.uiScale)
+                                    font.weight: Font.Normal
+                                }
+                                Text {
+                                    visible: root.stripHasTrack
+                                    Layout.fillWidth: true
+                                    text: root.nowPlayingTitle
+                                    color: prefs.stripTitleEmphasis ? theme.foreground : theme.muted
+                                    font.pixelSize: Math.round(
+                                        (root.themeFont.body + prefs.fontBody) * prefs.uiScale)
+                                    font.weight: Font.Normal
+                                    elide: Text.ElideRight
+                                }
                             }
 
                             // Inline progress shares the artist's line: the bar
@@ -2666,6 +2768,12 @@ Item {
                         // instead of the inline row, so it keeps the stack.
                         StackLayout {
                             Layout.fillWidth: true
+                            // Size to the arrangement, not to the row. A
+                            // StackLayout fills by default; left doing so, it
+                            // stretched this column to the strip's height and
+                            // pinned Edge's clock to the top, with the leftover
+                            // band beneath it.
+                            Layout.fillHeight: false
                             // A StackLayout takes its implicit height from the
                             // tallest child, including the hidden one, so size it
                             // to the arrangement actually showing.

@@ -483,6 +483,18 @@ check("stripHeight: inline progress drops the clock's empty row", () => {
     assert.equal(Layout.stripHeight(true, 15, 1), 72)
 })
 
+check("stripHeight: the one-line layout gives back the title's row", () => {
+    // Inline joins Artist - Title and the seeker on one row, so it is the
+    // shortest band; the stacked and edge forms keep two rows below it.
+    assert.equal(Layout.stripHeight(true, 9, 1, false, 0, true), 48)
+    assert.equal(Layout.stripHeight(false, 9, 1, false, 0, true), 66)
+    assert.equal(Layout.stripHeight(true, 9, 1, true, 0, true),
+        66 + Layout.seekEdgeInset(9, 1))
+    // The older callers omit the flag and keep their old heights.
+    assert.equal(Layout.stripHeight(true, 9, 1), 66)
+    assert.equal(Layout.stripHeight(false, 9, 1), 84)
+})
+
 check("stripHeight: the scale rounds once at the end", () => {
     assert.equal(Layout.stripHeight(true, 9, 1.25), 83)
     assert.equal(Layout.stripHeight(false, 15, 1.25), 113)
