@@ -107,7 +107,8 @@ Item {
         // the shape that reads as "shuffle" at a glance; four separate arrowheads
         // and diagonals that do not meet come out as loose scribble at 25px.
         "shuffle": "M2 6 L8 6 L16 18 L22 18 M19 15 L22 18 L19 21 M2 18 L8 18 L16 6 L22 6 M19 3 L22 6 L19 9",
-        "repeat": "M6.5 10.5 L6.5 9 A3.5 3.5 0 0 1 10 5.5 L17 5.5 M14 2.5 L17 5.5 L14 8.5 M17.5 13.5 L17.5 15 A3.5 3.5 0 0 1 14 18.5 L7 18.5 M10 15.5 L7 18.5 L10 21.5"
+        // Infinity-style repeat loop (two lobes crossing in the middle).
+        "repeat": "M12 12 C10.2 9.8 8.8 8.8 7.2 8.8 C5.4 9.8 5.4 14.2 7.2 15.2 C8.8 16.2 10.2 15.2 12 12 C13.8 8.8 15.2 7.8 16.8 8.8 C18.6 9.8 18.6 14.2 16.8 15.2 C15.2 16.2 13.8 15.2 12 12"
     })
 
     Rectangle {
