@@ -806,12 +806,18 @@ Item {
     readonly property bool nowPlayingBarVisible: root.karaokeView
         ? root.karaokeBarVisible : prefs.showNowPlayingBar
     // The optional one-line track layout: Artist - Title on a single row instead
-    // of the title above its artist. Progress still decides whether the seeker
-    // shares that row or keeps its own below it.
+    // of the title above its artist. It always keeps the pair above the seeker,
+    // which takes the row below.
     readonly property bool stripSingleLine: prefs.stripLayout === "single"
-    // Room the track line may take when the seeker shares it. The one-line form
-    // carries both names, so it may claim more of the strip than the artist line
-    // was allowed; a long pair still elides before the seeker is crowded out.
+    // Inline progress can share the artist's line only in the stacked form,
+    // where that line carries just the name. The one-line form keeps its
+    // combined Artist - Title row whole and puts the seeker underneath, so the
+    // pair always reads above the bar.
+    readonly property bool stripInlineProgress: prefs.progressInline
+        && !prefs.stripSeekEdge && !root.stripSingleLine
+    // Room the artist line may take when the inline seeker shares it. The
+    // one-line form carries both names, so its artist half is capped wider;
+    // either pair still elides rather than crowding the strip.
     readonly property int stripLineMax: Math.round(Math.min(
         (root.stripSingleLine ? 620 : 360) * prefs.uiScale,
         window.width * (root.stripCompact
@@ -819,7 +825,7 @@ Item {
             : (root.stripSingleLine ? 0.46 : 0.30))))
     readonly property int stripHeight: root.nowPlayingBarVisible
         ? (prefs.stripSeekerOnly ? root.seekerOnlyHeight
-            : LayoutMath.stripHeight(prefs.progressInline, prefs.seekThickness,
+            : LayoutMath.stripHeight(root.stripInlineProgress, prefs.seekThickness,
                 prefs.uiScale, prefs.stripSeekEdge, root.stripTopPad,
                 root.stripSingleLine))
         : 0
@@ -2625,14 +2631,14 @@ Item {
                         }
 
                         // Artist and, when inline progress is on, the seeker share
-                        // one line. That is what keeps the bar next to the name:
-                        // it starts just after the name rather than after a fixed
-                        // block or on a separate row. The artist gives way first,
-                        // with its width capped and elided while the seeker sits
-                        // beside it, so a long name cannot crowd the bar out. The
-                        // one-line layout adds its own two-voice row in the same
-                        // place; with inline progress off it becomes the top row of
-                        // the shortened strip instead of the second.
+                        // one line. That is what keeps the bar next to the name in
+                        // the stacked layout: it starts just after the name rather
+                        // than after a fixed block or on a separate row. The artist
+                        // gives way first, with its width capped and elided while
+                        // the seeker sits beside it, so a long name cannot crowd
+                        // the bar out. The one-line layout draws its own two-voice
+                        // row in the same place, and its seeker always takes the
+                        // next row, so the pair stays above the bar.
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Math.round(8 * prefs.uiScale)
@@ -2681,8 +2687,10 @@ Item {
 
                             // The one-line track name. The artist and title are
                             // separate runs so either can be muted on its own;
-                            // both always draw at normal weight, and the quiet
-                            // dash between them holds the two inks together.
+                            // both always draw at normal weight. The quiet en
+                            // dash between them stays in the muted ink, so the
+                            // emphasis switches move the names without dragging
+                            // the separator with them.
                             RowLayout {
                                 visible: root.stripSingleLine
                                 Layout.fillWidth: !inlineProgress.visible
@@ -2716,7 +2724,12 @@ Item {
                                 Text {
                                     visible: root.stripHasTrack
                                     text: "–"
-                                    color: Util.alpha(theme.foreground, 0.45)
+                                    // Punctuation rather than a third name: the
+                                    // meta ink keeps the same step below muted
+                                    // text on both light and dark covers, and
+                                    // leaves the emphasis switches to the names.
+                                    color: theme.muted
+                                    opacity: 0.85
                                     font.pixelSize: Math.round(
                                         (root.themeFont.body + prefs.fontBody) * prefs.uiScale)
                                     font.weight: Font.Normal
@@ -2733,12 +2746,15 @@ Item {
                                 }
                             }
 
-                            // Inline progress shares the artist's line: the bar
-                            // begins just after the name and runs to the clock,
-                            // then the strip leaves the transport its own room.
+                            // Inline progress shares the artist's line in the
+                            // stacked layout: the bar begins just after the name
+                            // and runs to the clock, then the strip leaves the
+                            // transport its own room. The one-line layout never
+                            // uses this row -- its combined pair stays whole and
+                            // the seeker takes the row below.
                             RowLayout {
                                 id: inlineProgress
-                                visible: prefs.progressInline && !prefs.stripSeekEdge
+                                visible: root.stripInlineProgress
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: Math.round((root.stripCompact ? 100 : 150) * prefs.uiScale)
                                 spacing: Math.round(8 * prefs.uiScale)
@@ -2763,7 +2779,9 @@ Item {
 
                         // The stacked seeker and the edge's clock-only line live
                         // in this stack. Inline progress puts the seeker on the
-                        // artist line above, so the stack stands down there;
+                        // artist line above in the stacked layout, so the stack
+                        // stands down there; the one-line layout always keeps its
+                        // seeker here, under the combined Artist - Title row.
                         // Edge forces inline geometry but shows the clock line
                         // instead of the inline row, so it keeps the stack.
                         StackLayout {
@@ -2782,7 +2800,7 @@ Item {
                                 : stackedProgress.implicitHeight
                             // Hidden while the inline row is the one on show, so
                             // the text column keeps only the two type lines.
-                            visible: prefs.stripSeekEdge || !prefs.progressInline
+                            visible: prefs.stripSeekEdge || !root.stripInlineProgress
                             currentIndex: prefs.stripSeekEdge ? 1 : 0
 
                             // The older arrangement: seek on its own row, with the

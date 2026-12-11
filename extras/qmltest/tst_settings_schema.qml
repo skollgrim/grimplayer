@@ -263,7 +263,7 @@ TestCase {
         compare(e.label, "Track line")
         compare(config.codeDefaults.stripLayout, "stacked")
         compare(config.stripLayout, "stacked")
-        compare(config.optionText(e, "single"), "Artist - Title")
+        compare(config.optionText(e, "single"), "Artist – Title")
         config.applyStored({ stripLayout: "single" })
         compare(config.stripLayout, "single")
         config.applyStored({ stripLayout: "sideways" })
@@ -389,6 +389,19 @@ TestCase {
         config.applyStored({ stripSeekEdge: false })
         verify(config.isActive(e))
         compare(config.valueFor(e), false, "the stored choice should come back")
+    }
+
+    // The one-line track layout always keeps its combined Artist - Title pair
+    // above the seeker, so inline progress has nowhere to sit and stands down.
+    // The stored choice survives for when the stacked layout comes back.
+    function test_inline_progress_stands_down_for_the_one_line_layout() {
+        var e = entryFor("progressInline")
+        config.applyStored({ stripLayout: "single", progressInline: false })
+        verify(!config.isActive(e), "the one-line layout always stacks its seeker")
+        compare(config.valueFor(e), false, "the stored choice survives")
+        config.applyStored({ stripLayout: "stacked" })
+        verify(config.isActive(e), "the stacked layout takes inline progress")
+        compare(config.valueFor(e), false, "the choice comes back with the stacked layout")
     }
 
     // One row expresses the three seeker styles over the two stored switches.

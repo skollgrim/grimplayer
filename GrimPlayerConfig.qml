@@ -1407,9 +1407,9 @@ Item {
             key: "stripLayout",
             section: "nowPlaying",
             label: "Track line",
-            hint: "Stacked puts the title above the artist; Artist - Title joins them on one line and shortens the strip. Only stands it down with the rest of the footer",
+            hint: "Stacked puts the title above the artist; Artist – Title joins them on one line and shortens the strip. Only stands it down with the rest of the footer",
             options: ["stacked", "single"],
-            format: function (v) { return v === "single" ? "Artist - Title" : "Stacked" },
+            format: function (v) { return v === "single" ? "Artist – Title" : "Stacked" },
             dependsOn: function () { return !store.stripSeekerOnly }
         },
         {
@@ -1471,15 +1471,20 @@ Item {
             key: "progressInline",
             section: "nowPlaying",
             label: "Inline progress",
-            hint: "Put the seeker, elapsed and total on the artist's line and trim the strip to fit; held on for Edge, ignored in Only",
+            hint: "Put the seeker, elapsed and total on the artist's line in the stacked track layout and trim the strip to fit; the one-line layout always keeps its seeker below. Held on for Edge, ignored in Only",
             options: [false, true],
             // The stored value survives, but the card reads On and refuses edits
             // while the seeker is the edge: there is no in-strip bar to stack.
-            // Only owns the whole band and ignores this choice, but the stored
-            // value stays editable for when the bar returns.
+            // The one-line track layout always puts its seeker below the
+            // combined Artist - Title row, so this row stands down there too
+            // rather than offering a choice that has nowhere to land. Only owns
+            // the whole band and ignores this choice, but the stored value stays
+            // editable for when the bar returns.
             get: function () { return root.progressInline },
             set: function (v) { if (!store.stripSeekEdge) store.progressInline = v },
-            dependsOn: function () { return !store.stripSeekEdge }
+            dependsOn: function () {
+                return !store.stripSeekEdge && store.stripLayout !== "single"
+            }
         },
         {
             key: "seekThickness",
