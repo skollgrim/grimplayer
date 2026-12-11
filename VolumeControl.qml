@@ -62,6 +62,20 @@ RowLayout {
         level: root.mpd && root.mpd.status && root.mpd.status.volume !== undefined
             ? root.mpd.status.volume : 0
         onClicked: root.muteToggled()
+
+        WheelHandler {
+            onWheel: function (event) {
+                if (!root.mpd || !root.mpd.status || root.mpd.status.volume === undefined) return
+                var delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
+                if (delta === 0) return
+                var step = delta > 0 ? 5 : -5
+                var next = Math.max(0, Math.min(100, Number(root.mpd.status.volume) + step))
+                if (next > 0) root.audibleVolumeChanged(next)
+                root.pendingVolume = next
+                if (!volumeSend.running) volumeSend.start()
+                event.accepted = true
+            }
+        }
     }
 
     // Themed rather than left on Qt's default Basic style: the stock slider comes
@@ -146,5 +160,18 @@ RowLayout {
         // A slider has no clickable body of its own, so the hand has to come
         // from a handler over it.
         HoverHandler { cursorShape: Qt.PointingHandCursor }
+        WheelHandler {
+            onWheel: function (event) {
+                if (!root.mpd || !root.mpd.status || root.mpd.status.volume === undefined) return
+                var delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
+                if (delta === 0) return
+                var step = delta > 0 ? 5 : -5
+                var next = Math.max(0, Math.min(100, Number(root.mpd.status.volume) + step))
+                if (next > 0) root.audibleVolumeChanged(next)
+                root.pendingVolume = next
+                if (!volumeSend.running) volumeSend.start()
+                event.accepted = true
+            }
+        }
     }
 }

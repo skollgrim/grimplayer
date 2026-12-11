@@ -295,29 +295,20 @@ function seekerOnlyHeight(seekThickness, uiScale) {
     return Math.max(1, Math.round(asNumber(seekThickness) * ui))
 }
 
-// Height of the now-playing strip. Inline progress removes its progress row
-// when that arrangement is actually on show, so the strip gives that space back
-// instead of holding an empty band. The one-line track layout removes the title
-// row in the same way, whether the seeker shares that line or sits below it. The
-// edge placement also asks for inline geometry, but its bar is an overlay and
-// its clock keeps a line of its own, so it keeps the stacked base and grows only
-// by the edge inset -- otherwise switching from a stacked bar to the edge would
-// make the strip shorter.
+// Height of the now-playing strip. The stacked layout keeps two lines
+// (title, then artist + seeker+time) so title and artist stay together while the
+// seeker sits on the artist line near the strip's vertical middle. The one-line
+// layout also keeps two lines (combined Artist - Title, then seeker+time). The
+// edge placement is an overlay with its clock on its own line, so it keeps the
+// stacked base and grows only by the edge inset.
 // Above a 9px seeker the bar's slot grows, and the strip grows with it so the
 // title keeps the same breathing room instead of being pushed towards the top
 // edge. Seeker as edge is different: the bar is an overlay on the strip's top
 // edge, not a line inside the row, so its inset below is the whole claim.
-// Growing the text row as well would leave the clock floating above a widening
-// gap. The optional top pad is air above the title: it grows the band and is
-// inset from the content row by the same amount, so the transport does not
-// shift down.
 function stripHeight(inline, seekThickness, uiScale, seekEdge, topPad, singleLine) {
-    // The one-line track layout gives back the row the title used to own: 18px
-    // in either arrangement, so Inline keeps one line and the stacked and edge
-    // arrangements keep two. The caller only asks for it while the strip is
-    // actually drawn, so no separate guard is needed here.
-    var base = (inline && !seekEdge) ? (singleLine ? 48 : 66)
-        : (singleLine ? 66 : 84)
+    // Both layouts are two lines now (stacked: title + artist/seeker row;
+    // single: combined name + seeker row). Inline no longer changes height.
+    var base = 66
     var extra = seekEdge ? 0 : Math.max(0, Math.round(asNumber(seekThickness)) - 9)
     var plain = Math.round((base + extra) * (asNumber(uiScale) || 1))
     return plain + (seekEdge ? seekEdgeInset(seekThickness, uiScale) : 0)

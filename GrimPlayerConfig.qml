@@ -56,15 +56,13 @@ Item {
         // this much and its content row is inset by the same amount, so raising
         // it adds breathing room without moving the title or the transport. The
         // small default keeps the strip tight on a laptop panel.
-        property int stripTopGap: 2
+        property int stripTopGap: 0
 
         // Draw the now-playing footer at all. Alt+P flips the same setting; with
         // it off the panes and album view reclaim the strip's height.
         property bool showNowPlayingBar: true
 
-        // How the track names itself. "stacked" keeps the title above its artist;
-        // "single" joins them on one line as Artist - Title, giving the strip back
-        // the row the second line used to take.
+        // Track line layout. Kept for config compatibility (stacked is default).
         property string stripLayout: "stacked"
 
         // Whether the artist line opens with the release's country flag. On by
@@ -149,29 +147,26 @@ Item {
         // stands down while the seeker itself is the edge.
         property bool stripSeparator: true
 
-        // The bolder boundary: the seek bar runs the full width of the strip's
-        // top edge, with the track details and controls beneath it. The strip
-        // grows by the bar's slot and the row is inset by the same amount, so
-        // the transport does not get pushed around when this is switched on.
-        property bool stripSeekEdge: false
+        // The seek bar runs the full width of the strip's edge (top or bottom).
+        property bool stripSeekEdge: true
+        // Which edge the bar sits on when stripSeekEdge is on.
+        property bool stripSeekEdgeBottom: false
 
         // Reduce the footer to nothing but a thin, square seek bar that fills the
         // strip edge to edge. It takes precedence over the separator, top pad and
         // seeker-edge styling without changing any of those stored choices.
         property bool stripSeekerOnly: false
 
-        // How the strip's progress reads. On, elapsed, seek and total share one
-        // row and the strip gives back the space the old clock line took; off
-        // restores the stacked seek and `elapsed / total` line.
+        // Legacy progress layout flag (kept for config compatibility).
         property bool progressInline: true
 
-        // The card's single Seeker style row, derived from the two stored
-        // switches above. It is never persisted: existing files keep their
-        // booleans, and Alt+Shift+P writes through the same row. Choosing Only
-        // leaves the edge choice underneath alone, so toggling it off returns
-        // to Edge or Bar.
+        // The card's single Seeker style row, derived from the stored switches
+        // above. It is never persisted: existing files keep their booleans, and
+        // Alt+Shift+P writes through the same row. Choosing Only leaves the edge
+        // choice underneath alone, so toggling it off returns to the previous
+        // edge/bar choice.
         readonly property string seekerStyle: stripSeekerOnly ? "only"
-            : (stripSeekEdge ? "edge" : "bar")
+            : (stripSeekEdge ? (stripSeekEdgeBottom ? "edgeBottom" : "edgeTop") : "bar")
 
         // The clock is a detail beside the track, not a second artist line, so
         // it is an offset from the theme's small body rather than from the body
@@ -332,7 +327,7 @@ Item {
         // absolute here fought the theme on every theme switch.
         property int fontTitle: 0
         property int fontSubtitle: 0
-        property int fontBody: 2
+        property int fontBody: 3
         property int fontBodySmall: 4
         // The Up next label and the MPD status line read a little larger than the
         // theme's caption. Four pixels up is the resting look; it is still an
@@ -512,7 +507,7 @@ Item {
                     "keyboardStyle", "rowSpacing", "findPlace",
                     "findScale", "rowSeparators",
                     "paneHeadings", "borderWidth", "stripSeparator",
-                    "stripSeekEdge", "stripSeekerOnly", "progressInline", "coverBorder", "coverGlow", "coverPlaceholder",
+                    "stripSeekEdge", "stripSeekEdgeBottom", "stripSeekerOnly", "progressInline", "coverBorder", "coverGlow", "coverPlaceholder",
                     "coverBorderWidth", "coverRoundness",
                     "upNextCover", "upNextCoverSize",
                     "albumInfoParts",
@@ -969,6 +964,7 @@ Item {
     readonly property int borderWidth: store.borderWidth
     readonly property bool stripSeparator: store.stripSeparator
     readonly property bool stripSeekEdge: store.stripSeekEdge
+    readonly property bool stripSeekEdgeBottom: store.stripSeekEdgeBottom
     readonly property bool stripSeekerOnly: store.stripSeekerOnly
     // With the seeker as the edge the stacked arrangement has no bar to stack,
     // so the strip always uses the inline geometry. The stored choice is left
@@ -1404,21 +1400,11 @@ Item {
             options: [false, true]
         },
         {
-            key: "stripLayout",
-            section: "nowPlaying",
-            label: "Track line",
-            hint: "Stacked puts the title above the artist; Artist – Title joins them on one line and shortens the strip. Only stands it down with the rest of the footer",
-            options: ["stacked", "single"],
-            format: function (v) { return v === "single" ? "Artist – Title" : "Stacked" },
-            dependsOn: function () { return !store.stripSeekerOnly }
-        },
-        {
             key: "stripArtistEmphasis",
             section: "nowPlaying",
             label: "Artist emphasis",
             hint: "Draw the artist in the title's brighter foreground ink; off leaves it muted. Both halves keep normal weight",
             options: [false, true],
-            orderAfter: "stripLayout",
             dependsOn: function () { return !store.stripSeekerOnly }
         },
         {
@@ -1427,16 +1413,14 @@ Item {
             label: "Title emphasis",
             hint: "Draw the title in the brighter foreground ink; off mutes it. Both halves keep normal weight",
             options: [false, true],
-            orderAfter: "stripLayout",
             dependsOn: function () { return !store.stripSeekerOnly }
         },
         {
             key: "stripFlag",
             section: "nowPlaying",
             label: "Country flag",
-            hint: "Open the artist line with the release's country flag; off starts the line at the artist",
+            hint: "Show the release's country flag after the artist name; off hides it",
             options: [false, true],
-            orderAfter: "stripLayout",
             dependsOn: function () { return !store.stripSeekerOnly }
         },
         {
@@ -1451,40 +1435,25 @@ Item {
             key: "seekerStyle",
             section: "nowPlaying",
             label: "Seeker style",
-            hint: "Where the seek bar sits: in the track line, as the strip's top edge, or filling the whole strip; Alt+Shift+P toggles Only",
-            options: ["bar", "edge", "only"],
-            // One row over the two stored switches, so an existing file and the
-            // Alt+Shift+P toggle keep working. Choosing Only leaves the edge
-            // choice underneath alone, so toggling it off returns to Edge or Bar.
+            hint: "Where the seek bar sits: on the strip's top/bottom edge, or filling the whole strip; Alt+Shift+P toggles Only",
+            options: ["edgeTop", "edgeBottom", "only"],
+            format: function (v) {
+                if (v === "edgeBottom") return "Edge bottom"
+                if (v === "only") return "Only"
+                return "Edge top"
+            },
             get: function () {
-                return store.stripSeekerOnly ? "only"
-                    : (store.stripSeekEdge ? "edge" : "bar")
+                if (store.stripSeekerOnly) return "only"
+                if (store.stripSeekEdge && store.stripSeekEdgeBottom) return "edgeBottom"
+                return "edgeTop"
             },
             set: function (v) {
                 store.stripSeekerOnly = v === "only"
-                if (v !== "only") store.stripSeekEdge = v === "edge"
+                store.stripSeekEdge = v !== "only"
+                store.stripSeekEdgeBottom = v === "edgeBottom"
             },
             derived: true,
             orderAfter: "stripSeparator"
-        },
-        {
-            key: "progressInline",
-            section: "nowPlaying",
-            label: "Inline progress",
-            hint: "Put the seeker, elapsed and total on the artist's line in the stacked track layout and trim the strip to fit; the one-line layout always keeps its seeker below. Held on for Edge, ignored in Only",
-            options: [false, true],
-            // The stored value survives, but the card reads On and refuses edits
-            // while the seeker is the edge: there is no in-strip bar to stack.
-            // The one-line track layout always puts its seeker below the
-            // combined Artist - Title row, so this row stands down there too
-            // rather than offering a choice that has nowhere to land. Only owns
-            // the whole band and ignores this choice, but the stored value stays
-            // editable for when the bar returns.
-            get: function () { return root.progressInline },
-            set: function (v) { if (!store.stripSeekEdge) store.progressInline = v },
-            dependsOn: function () {
-                return !store.stripSeekEdge && store.stripLayout !== "single"
-            }
         },
         {
             key: "seekThickness",
@@ -2264,14 +2233,14 @@ Item {
         saveSoon()
     }
 
-    // Alt+Shift+P flips the reduced Only style on or off. The style row is the
-    // writer, so the stored switches and the card agree; leaving Only restores
-    // the Bar or Edge choice kept underneath.
+    // Alt+Shift+P flips the reduced Only style on or off. Leaving Only restores
+    // the previous edge choice.
     function toggleSeekerOnly() {
         var entry = entryFor("seekerStyle")
         if (!entry) return null
         assign(entry, store.stripSeekerOnly
-            ? (store.stripSeekEdge ? "edge" : "bar") : "only")
+            ? (store.stripSeekEdgeBottom ? "edgeBottom" : "edgeTop")
+            : "only")
         saveSoon()
         return entry
     }

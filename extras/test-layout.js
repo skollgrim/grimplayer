@@ -468,36 +468,24 @@ check("seekerOnlyHeight: uses the same seeker rung, scaled once", () => {
     assert.equal(Layout.seekerOnlyHeight("nope", 1), 1)
 })
 
-check("stripHeight: stacked progress keeps the original band", () => {
-    assert.equal(Layout.stripHeight(false, 9, 1), 84)
-    assert.equal(Layout.stripHeight(false, 3, 1), 84)
-})
-
-check("stripHeight: a taller seeker gives the title its room back", () => {
-    assert.equal(Layout.stripHeight(false, 15, 1), 90)
-    assert.equal(Layout.stripHeight(false, 11, 1), 86)
-})
-
-check("stripHeight: inline progress drops the clock's empty row", () => {
+check("stripHeight: stacked and single-line share a two-row band", () => {
+    // Both layouts are two lines now: stacked keeps title + (artist+seeker),
+    // single-line keeps (artist-title) + seeker. Same height.
+    assert.equal(Layout.stripHeight(false, 9, 1), 66)
     assert.equal(Layout.stripHeight(true, 9, 1), 66)
-    assert.equal(Layout.stripHeight(true, 15, 1), 72)
-})
-
-check("stripHeight: the one-line layout gives back the title's row", () => {
-    // Inline joins Artist - Title and the seeker on one row, so it is the
-    // shortest band; the stacked and edge forms keep two rows below it.
-    assert.equal(Layout.stripHeight(true, 9, 1, false, 0, true), 48)
+    assert.equal(Layout.stripHeight(true, 9, 1, false, 0, true), 66)
     assert.equal(Layout.stripHeight(false, 9, 1, false, 0, true), 66)
-    assert.equal(Layout.stripHeight(true, 9, 1, true, 0, true),
-        66 + Layout.seekEdgeInset(9, 1))
-    // The older callers omit the flag and keep their old heights.
-    assert.equal(Layout.stripHeight(true, 9, 1), 66)
-    assert.equal(Layout.stripHeight(false, 9, 1), 84)
+})
+
+check("stripHeight: a taller seeker grows the band", () => {
+    assert.equal(Layout.stripHeight(false, 15, 1), 72)
+    assert.equal(Layout.stripHeight(false, 11, 1), 68)
 })
 
 check("stripHeight: the scale rounds once at the end", () => {
+    assert.equal(Layout.stripHeight(false, 9, 1.25), 83)
     assert.equal(Layout.stripHeight(true, 9, 1.25), 83)
-    assert.equal(Layout.stripHeight(false, 15, 1.25), 113)
+    assert.equal(Layout.stripHeight(false, 15, 1.25), 90)
 })
 
 check("stripHeight: top pad grows the band without moving the row", () => {
@@ -511,25 +499,22 @@ check("stripHeight: top pad grows the band without moving the row", () => {
 check("stripHeight: the seeker edge claims only its inset", () => {
     // In Edge the bar is an overlay on the strip's top edge, not a line in the
     // text row, so a taller seeker must not grow the row itself -- only the
-    // inset above it. Growth below the clock is what made the gap widen.
+    // inset above it.
     assert.equal(Layout.stripHeight(true, 25, 1, true),
-        84 + Layout.seekEdgeInset(25, 1))
+        66 + Layout.seekEdgeInset(25, 1))
     assert.equal(Layout.stripHeight(false, 25, 1, true),
-        84 + Layout.seekEdgeInset(25, 1))
+        66 + Layout.seekEdgeInset(25, 1))
 })
 
-check("stripHeight: the seeker edge keeps the stacked band", () => {
-    // Edge is not the inline arrangement even when the stored inline choice is
-    // on: it forces inline geometry, but its clock still has a line, so it must
-    // keep the stacked base or switching from Bar to Edge would shrink the
-    // strip while adding a bar.
+check("stripHeight: the seeker edge keeps the base band", () => {
+    // Edge adds only its inset to the base band.
     var cases = [
         [false, 9, 1], [true, 9, 1], [true, 15, 1],
         [true, 9, 1.25], [false, 15, 1.15], [true, 25, 1]
     ]
     for (var i = 0; i < cases.length; i++) {
         var c = cases[i]
-        var base = Math.round(84 * c[2])
+        var base = Math.round(66 * c[2])
         var edged = Layout.stripHeight(c[0], c[1], c[2], true)
         assert.equal(edged - base, Layout.seekEdgeInset(c[1], c[2]))
     }

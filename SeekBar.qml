@@ -38,6 +38,8 @@ Item {
     // meant to be nothing but progress.
     property bool showHandle: true
     property bool showPreview: true
+    // Only mode: show elapsed/total only while hovering or scrubbing.
+    property bool showEdgeTimes: false
     // A thin visual bar still needs a comfortable grab target. Zero keeps the
     // mouse area exactly on the drawn bar; a positive value grows it without
     // changing what is painted, centred on the bar unless hitBelow is set.
@@ -46,6 +48,8 @@ Item {
     // centre. The strip-edge placement wants this: above it is pane content, so
     // a centred target would steal clicks from the list behind the strip.
     property bool hitBelow: false
+    // Grow the grab area upwards (used for bottom edge).
+    property bool hitAbove: false
     // Injected by the panel: the one clock format used everywhere else, so the
     // preview reads "1:23" rather than a second implementation of it.
     property var formatTime: function (seconds) { return String(Math.floor(seconds || 0)) }
@@ -148,14 +152,41 @@ Item {
         }
     }
 
+    // Only-mode edge times: appear on hover/drag so the pure-bar mode can still
+    // show position without permanently cluttering the strip.
+    Text {
+        visible: root.showEdgeTimes && root.duration > 0 && (seekArea.containsMouse || seekArea.pressed)
+        anchors.left: parent.left
+        anchors.leftMargin: Math.round(8 * root.uiScale)
+        anchors.verticalCenter: parent.verticalCenter
+        z: 3
+        text: root.formatTime(root.duration * (seekArea.pressed ? seekArea.scrubFraction : seekArea.pointerFraction))
+        color: root.theme ? root.theme.foreground : Color.foreground
+        font.pixelSize: Math.round(10 * root.uiScale)
+        style: Text.Outline
+        styleColor: root.theme ? Util.alpha(root.theme.background, 0.85) : Util.alpha(Color.background, 0.85)
+    }
+    Text {
+        visible: root.showEdgeTimes && root.duration > 0 && (seekArea.containsMouse || seekArea.pressed)
+        anchors.right: parent.right
+        anchors.rightMargin: Math.round(8 * root.uiScale)
+        anchors.verticalCenter: parent.verticalCenter
+        z: 3
+        text: root.formatTime(root.duration)
+        color: root.theme ? root.theme.muted : Color.muted
+        font.pixelSize: Math.round(10 * root.uiScale)
+        style: Text.Outline
+        styleColor: root.theme ? Util.alpha(root.theme.background, 0.85) : Util.alpha(Color.background, 0.85)
+    }
+
     MouseArea {
         id: seekArea
         objectName: "seekArea"
         anchors.left: parent.left
         anchors.right: parent.right
-        // Placed by hand rather than centred with an anchor, so hitBelow can
-        // flip the growth direction without toggling anchors at runtime.
-        y: root.hitBelow ? 0 : (parent.height - height) / 2
+        // Placed by hand rather than centred with an anchor, so hitBelow/hitAbove
+        // can flip the growth direction without toggling anchors at runtime.
+        y: root.hitBelow ? 0 : (root.hitAbove ? (parent.height - height) : (parent.height - height) / 2)
         height: root.hitHeight > 0
             ? Math.max(parent.height, Math.round(root.hitHeight * root.uiScale))
             : parent.height
@@ -182,5 +213,15 @@ Item {
             root.seekRequested(fractionAt(mouse.x))
         }
         onCanceled: scrubFraction = root.shown
+        onWheel: function (wheel) {
+            if (root.duration <= 0) return
+            var delta = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x
+            if (delta === 0) return
+            var stepSeconds = delta > 0 ? 5 : -5
+            var current = root.shown * root.duration
+            var next = Math.max(0, Math.min(root.duration, current + stepSeconds))
+            root.seekRequested(next / root.duration)
+            wheel.accepted = true
+        }
     }
 }
