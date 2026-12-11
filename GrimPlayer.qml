@@ -283,7 +283,9 @@ Item {
 
     Connections {
         target: cover
-        function onPaletteChanged() {
+        // Named after CoverArt.coverColors: the quantizer writes that property,
+        // so a rename there has to be mirrored here or the palette never lands.
+        function onCoverColorsChanged() {
             // Before anything reads it: the colours that just arrived belong to
             // the cover whose pass has finished, which is not necessarily the
             // one `resolvedSource` names yet (see notePalette).

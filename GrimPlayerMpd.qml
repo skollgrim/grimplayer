@@ -1719,6 +1719,24 @@ Item {
     property bool countriesDirReady: false
     property bool countriesSavePending: false
 
+    // Wrapped in a named function rather than repeated in both handlers: the
+    // mkdir can report through either, and the state-dir setup must run once.
+    function finishStateDir() {
+        if (root.countriesDirReady) return
+        root.countriesDirReady = true
+        root.coverOverridesReady = true
+        // A decision taken before the directory existed is written now that
+        // there is somewhere to put it.
+        if (root.coverOverridesDirty) root.saveCoverOverrides()
+        // A country probe that finished before the directory existed held its
+        // write off; flush it now rather than losing the answer for the
+        // session.
+        if (root.countriesSavePending) root.saveCountries()
+        // The state directory exists, so the covers directory under it is now
+        // worth pruning (see coverPrune).
+        coverPrune.running = true
+    }
+
     Process {
         id: countryMkdir
         command: ["mkdir", "-p", root.stateDir]
@@ -1727,21 +1745,6 @@ Item {
         // start is treated as done rather than leaving every pending write
         // waiting for a process that will never report back.
         onRunningChanged: if (!running && !root.countriesDirReady) root.finishStateDir()
-        function finishStateDir() {
-            if (root.countriesDirReady) return
-            root.countriesDirReady = true
-            root.coverOverridesReady = true
-            // A decision taken before the directory existed is written now that
-            // there is somewhere to put it.
-            if (root.coverOverridesDirty) root.saveCoverOverrides()
-            // A country probe that finished before the directory existed held its
-            // write off; flush it now rather than losing the answer for the
-            // session.
-            if (root.countriesSavePending) root.saveCountries()
-            // The state directory exists, so the covers directory under it is now
-            // worth pruning (see coverPrune).
-            coverPrune.running = true
-        }
     }
 
     // Cached covers accumulate one file per album played -- an ffmpeg extraction,
