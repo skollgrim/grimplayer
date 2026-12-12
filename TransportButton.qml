@@ -103,11 +103,7 @@ Item {
         // thinner than the solid triangles beside it. Heavier by a notch, which
         // matches their optical weight without breaking the shared geometry.
         "pause": "M9 7 L9 17 M15 7 L15 17",
-        // Two rails that cross in the middle, each ending in a chevron. This is
-        // the shape that reads as "shuffle" at a glance; four separate arrowheads
-        // and diagonals that do not meet come out as loose scribble at 25px.
         "shuffle": "M2 6 L8 6 L16 18 L22 18 M19 15 L22 18 L19 21 M2 18 L8 18 L16 6 L22 6 M19 3 L22 6 L19 9",
-        // Infinity-style repeat loop (two lobes crossing in the middle).
         "repeat": "M12 12 C9.8 8.8 8 7.5 6 7.5 C3.5 7.5 3.5 16.5 6 16.5 C8 16.5 9.8 15.2 12 12 C14.2 8.8 16 7.5 18 7.5 C20.5 7.5 20.5 16.5 18 16.5 C16 16.5 14.2 15.2 12 12"
     })
 
@@ -122,13 +118,8 @@ Item {
         color: root.prominent ? root.colAccent
             : (hover.hovered ? Util.alpha(root.colForeground, 0.06) : "transparent")
         Behavior on color { ColorAnimation { duration: Style.duration(90) } }
-        // A resting control is dimmed, but only a little: lower weights wash the
-        // prev/next arrows and, on a light cover, the grey resting glyph out
-        // rather than leaving them as controls waiting to be used. 0.66 keeps
-        // them clearly de-emphasised without losing them, and hover still steps up.
+        // Resting controls are dimmed a little; active stays full strength.
         opacity: root.active ? 1.0 : (hover.hovered ? 0.80 : 0.66)
-        // NumberAnimation, not ColorAnimation: opacity is a number, and a
-        // ColorAnimation cannot interpolate one.
         Behavior on opacity { NumberAnimation { duration: Style.duration(90) } }
 
         // No ring for the secondary toggles. shuffle and repeat read as on/off through
@@ -144,11 +135,12 @@ Item {
             anchors.centerIn: parent
             width: 24
             height: 24
-            scale: root.glyphSize / 24
+            scale: root.glyphSize / 24 * (root.icon === "shuffle" ? 0.96 : (root.icon === "repeat" ? 1.04 : 1.0))
 
             Shape {
                 anchors.fill: parent
                 preferredRendererType: Shape.CurveRenderer
+                visible: root.icon !== "shuffle" && root.icon !== "repeat"
 
                 ShapePath {
                     strokeColor: root.glyphColor
@@ -158,6 +150,29 @@ Item {
                     joinStyle: ShapePath.RoundJoin
 
                     PathSvg { path: root.glyph[root.icon] || "" }
+                }
+            }
+
+            // Shuffle/repeat: flatten to a layer so the parent's resting opacity
+            // is applied once (prevents double-painted self-crossings).
+            Item {
+                anchors.fill: parent
+                visible: root.icon === "shuffle" || root.icon === "repeat"
+                layer.enabled: true
+                layer.smooth: true
+                layer.textureSize: Qt.size(96, 96)
+
+                Shape {
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeColor: root.glyphColor
+                        strokeWidth: root.strokeWidth
+                        fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap
+                        joinStyle: ShapePath.RoundJoin
+                        PathSvg { path: root.glyph[root.icon] || "" }
+                    }
                 }
             }
         }
