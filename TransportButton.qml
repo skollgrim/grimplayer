@@ -69,7 +69,7 @@ Item {
         "play": "M8.5 5.5 L18.5 12 L8.5 18.5 Z",
         // Pause bars need a bit more stroke weight to match the triangles visually.
         "pause": "M9 7 L9 17 M15 7 L15 17",
-        "shuffle": "M2 6 L8 6 L16 18 L22 18 M19 15 L22 18 L19 21 M2 18 L8 18 L16 6 L22 6 M19 3 L22 6 L19 9",
+        "shuffle": "M3.5 7 L8.5 7 L15.5 17 L20.5 17 M18.5 15.2 L20.5 17 L18.5 18.8 M3.5 17 L8.5 17 L15.5 7 L20.5 7 M18.5 5.2 L20.5 7 L18.5 8.8",
         "repeat": "M12 12 C9.8 8.8 8 7.5 6 7.5 C3.5 7.5 3.5 16.5 6 16.5 C8 16.5 9.8 15.2 12 12 C14.2 8.8 16 7.5 18 7.5 C20.5 7.5 20.5 16.5 18 16.5 C16 16.5 14.2 15.2 12 12"
     })
 
