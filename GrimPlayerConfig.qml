@@ -141,32 +141,22 @@ Item {
         // always drawn, so this width always has something to size.
         property int borderWidth: 1
 
-        // A quiet hairline along the strip's top edge, in the pane rule colour and
-        // width. Off leaves the colour step in GrimTheme.strip as the only
-        // boundary, which is how the strip looked before the rule. The hairline
-        // stands down while the seeker itself is the edge.
+        // Hairline above the now-playing strip (hidden when seeker is the edge).
         property bool stripSeparator: true
 
-        // The seek bar runs the full width of the strip's edge (top or bottom).
+        // Seek bar on strip edge (top/bottom) unless Only mode is enabled.
         property bool stripSeekEdge: true
-        // Which edge the bar sits on when stripSeekEdge is on.
         property bool stripSeekEdgeBottom: false
 
-        // Reduce the footer to nothing but a thin, square seek bar that fills the
-        // strip edge to edge. It takes precedence over the separator, top pad and
-        // seeker-edge styling without changing any of those stored choices.
+        // Replace footer with a minimal full-width seek bar.
         property bool stripSeekerOnly: false
 
-        // Legacy progress layout flag (kept for config compatibility).
+        // Legacy keys kept for config compatibility.
         property bool progressInline: true
 
-        // The card's single Seeker style row, derived from the stored switches
-        // above. It is never persisted: existing files keep their booleans, and
-        // Alt+Shift+P writes through the same row. Choosing Only leaves the edge
-        // choice underneath alone, so toggling it off returns to the previous
-        // edge/bar choice.
+        // Derived from stored switches for compatibility with existing configs.
         readonly property string seekerStyle: stripSeekerOnly ? "only"
-            : (stripSeekEdge ? (stripSeekEdgeBottom ? "edgeBottom" : "edgeTop") : "bar")
+            : (stripSeekEdgeBottom ? "edgeBottom" : "edgeTop")
 
         // The clock is a detail beside the track, not a second artist line, so
         // it is an offset from the theme's small body rather than from the body
@@ -1459,7 +1449,7 @@ Item {
             key: "seekThickness",
             section: "nowPlaying",
             label: "Seeker height",
-            hint: "How thick the seek bar is drawn; Bar, Edge and Only all use this height",
+            hint: "How thick the seek bar is drawn (edge and Only modes)",
             // Rungs up to 25: the bar is a thin strip by default, and 9 is the
             // bottom of the useful range rather than its top. Five rungs above
             // the old 15px ceiling give Only a genuinely tall band too. The

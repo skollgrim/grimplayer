@@ -797,34 +797,17 @@ Item {
     // Height of the now-playing strip. Named because the overlay anchor keeps all
     // three readouts clear of it: typed letters, transport replies and MPD errors.
     // They read it from here, so a change to the strip's height cannot leave a
-    // notice sitting on top of it. Inline progress gives back the clock's row;
-    // a taller seeker adds its extra height while it sits in the row, but as the
-    // strip's edge it claims only its inset and leaves the text row alone. Edge
-    // keeps the stacked base because its clock still has a line of its own.
-    // Hiding the bar drops the height to zero so the panes, the album view and the
-    // readouts reclaim the space instead of leaving an empty footer band. Karaoke
-    // starts with the bar off but can show it for this session with Alt+P, so it
-    // reads its own flag rather than the saved preference.
+    // Karaoke starts with the bar off but can show it for the session with Alt+P.
     readonly property bool nowPlayingBarVisible: root.karaokeView
         ? root.karaokeBarVisible : prefs.showNowPlayingBar
-    // Stacked track layout (title above artist) is the only layout.
-    readonly property bool stripSingleLine: false
-    // Edge modes own the strip boundary; non-edge uses the inline seek row.
-    readonly property bool stripInlineProgress: !prefs.stripSeekEdge && !root.stripSingleLine
+    // Edge modes draw the seek bar on the strip edge; Only replaces the strip.
     readonly property bool stripEdgeMode: prefs.stripSeekEdge && !prefs.stripSeekerOnly
-    // Room the artist line may take when the inline seeker shares it. The
-    // one-line form carries both names, so its artist half is capped wider;
-    // either pair still elides rather than crowding the strip.
-    readonly property int stripLineMax: Math.round(Math.min(
-        (root.stripSingleLine ? 620 : 360) * prefs.uiScale,
-        window.width * (root.stripCompact
-            ? (root.stripSingleLine ? 0.42 : 0.26)
-            : (root.stripSingleLine ? 0.46 : 0.30))))
+    readonly property bool stripInlineProgress: !prefs.stripSeekEdge
     readonly property int stripHeight: root.nowPlayingBarVisible
         ? (prefs.stripSeekerOnly ? root.seekerOnlyHeight
             : LayoutMath.stripHeight(root.stripInlineProgress, prefs.seekThickness,
                 prefs.uiScale, prefs.stripSeekEdge, root.stripTopPad,
-                root.stripSingleLine))
+                false))
         : 0
     // The separator is a quiet hairline in the shared rule colour and width.
     // It stands down when the seeker itself is the boundary or the strip is Only.
@@ -2607,9 +2590,8 @@ Item {
                     anchors.bottomMargin: (root.stripEdgeMode && prefs.stripSeekEdgeBottom ? root.seekEdgeInset : 0)
                     spacing: Math.round((root.stripCompact ? 10 : 16) * prefs.uiScale)
 
-                    // Edge modes use a 3-part layout (Apple Music style): track
-                    // info left, transport dead-centre, time+volume right. The bar
-                    // mode keeps the original left-group + right-transport layout.
+                    // Edge modes: 3-part layout (track left, transport centered,
+                    // time/volume right). Non-edge mode keeps inline seeker+time.
                     Item {
                         visible: root.stripEdgeMode
                         Layout.fillWidth: true
@@ -2626,7 +2608,6 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: Math.round(2 * prefs.uiScale)
-                                visible: !root.stripSingleLine
                                 Text {
                                     Layout.fillWidth: true
                                     text: root.mpd && root.mpd.current && root.mpd.current.Title
@@ -2655,26 +2636,6 @@ Item {
                                         font.pixelSize: Math.round((root.themeFont.body + prefs.fontBody) * prefs.uiScale)
                                     }
                                 }
-                            }
-                            RowLayout {
-                                visible: false
-                                Layout.fillWidth: true
-                                spacing: Math.round(6 * prefs.uiScale)
-                                Text {
-                                    Layout.maximumWidth: root.stripHasTrack ? Math.round(root.stripLineMax * 0.46) : Number.POSITIVE_INFINITY
-                                    text: root.stripHasTrack ? root.nowPlayingArtist : root.idleSubtitle
-                                    color: prefs.stripArtistEmphasis ? theme.foreground : theme.muted
-                                    font.pixelSize: Math.round((root.themeFont.body + prefs.fontBody) * prefs.uiScale)
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    visible: root.stripHasTrack && root.nowPlayingFlag !== ""
-                                    text: root.nowPlayingFlag
-                                    color: theme.muted
-                                    font.pixelSize: Math.round((root.themeFont.body + prefs.fontBody) * prefs.uiScale)
-                                }
-                                Text { visible: root.stripHasTrack; text: "–"; color: theme.muted; opacity: 0.85; font.pixelSize: Math.round((root.themeFont.body + prefs.fontBody) * prefs.uiScale) }
-                                Text { visible: root.stripHasTrack; Layout.fillWidth: true; text: root.nowPlayingTitle; color: prefs.stripTitleEmphasis ? theme.foreground : theme.muted; font.pixelSize: Math.round((root.themeFont.body + prefs.fontBody) * prefs.uiScale); font.weight: prefs.stripTitleEmphasis ? Font.Medium : Font.Normal; elide: Text.ElideRight }
                             }
                         }
 
@@ -2724,13 +2685,9 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         spacing: Math.round(4 * prefs.uiScale)
 
-                        // Stacked layout: title and artist stay together as a compact
-                        // block, and the seeker+time sits to the right of that block,
-                        // vertically centred on the strip. That puts the seek bar on
-                        // the same midline as the gap between title and artist (and
-                        // the transport icons) without inserting a row between them.
+                        // Stacked track block (title above artist) with seeker/time
+                        // to the right, centred on the strip midline.
                         RowLayout {
-                            visible: !root.stripSingleLine
                             Layout.fillWidth: true
                             spacing: Math.round(12 * prefs.uiScale)
 
@@ -2778,10 +2735,7 @@ Item {
                                 }
                             }
 
-                            // Seeker + time beside the title/artist block, centred
-                            // vertically so it lines up with the middle of the strip.
-                            // Elapsed sits left of the bar and total sits right, which
-                            // frames the seeker and keeps the bar visually centred.
+                            // Seeker + time beside the title/artist block.
                             RowLayout {
                                 id: stackedInlineProgress
                                 visible: !prefs.stripSeekEdge
@@ -2815,123 +2769,9 @@ Item {
                                 }
                             }
                         }
-
-                        // The one-line track name. The artist and title are
-                        // separate runs so either can be muted on its own;
-                        // both always draw at normal weight. The quiet en
-                        // dash between them stays in the muted ink, so the
-                        // emphasis switches move the names without dragging
-                        // the separator with them.
-                        RowLayout {
-                            visible: false
-                            Layout.fillWidth: true
-                            spacing: Math.round(6 * prefs.uiScale)
-
-                            Text {
-                                Layout.fillWidth: !root.stripHasTrack
-                                Layout.maximumWidth: root.stripHasTrack
-                                    ? Math.round(root.stripLineMax * 0.46)
-                                    : Number.POSITIVE_INFINITY
-                                text: root.stripHasTrack
-                                    ? root.nowPlayingArtist
-                                    : root.idleSubtitle
-                                color: prefs.stripArtistEmphasis ? theme.foreground : theme.muted
-                                font.pixelSize: Math.round(
-                                    (root.themeFont.body + prefs.fontBody) * prefs.uiScale)
-                                font.weight: Font.Normal
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                visible: root.stripHasTrack && root.nowPlayingFlag !== ""
-                                text: root.nowPlayingFlag
-                                color: theme.muted
-                                font.pixelSize: Math.round(
-                                    (root.themeFont.body + prefs.fontBody) * prefs.uiScale)
-                                font.weight: Font.Normal
-                            }
-                            Text {
-                                visible: root.stripHasTrack
-                                text: "–"
-                                // Punctuation rather than a third name: the
-                                // meta ink keeps the same step below muted
-                                // text on both light and dark covers, and
-                                // leaves the emphasis switches to the names.
-                                color: theme.muted
-                                opacity: 0.85
-                                font.pixelSize: Math.round(
-                                    (root.themeFont.body + prefs.fontBody) * prefs.uiScale)
-                                font.weight: Font.Normal
-                            }
-                            Text {
-                                visible: root.stripHasTrack
-                                Layout.fillWidth: true
-                                text: root.nowPlayingTitle
-                                color: prefs.stripTitleEmphasis ? theme.foreground : theme.muted
-                                font.pixelSize: Math.round(
-                                    (root.themeFont.body + prefs.fontBody) * prefs.uiScale)
-                                font.weight: Font.Normal
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        // The seeker-below row for the one-line layout, and the
-                        // clock-only line when the seeker sits on the strip's top
-                        // edge. The stacked layout uses middleProgress above instead.
-                        StackLayout {
-                            Layout.fillWidth: true
-                            // Size to the arrangement, not to the row. A
-                            // StackLayout fills by default; left doing so, it
-                            // stretched this column to the strip's height and
-                            // pinned Edge's clock to the top, with the leftover
-                            // band beneath it.
-                            Layout.fillHeight: false
-                            // A StackLayout takes its implicit height from the
-                            // tallest child, including the hidden one, so size it
-                            // to the arrangement actually showing.
-                            Layout.preferredHeight: prefs.stripSeekEdge
-                                ? edgeClock.implicitHeight
-                                : stackedProgress.implicitHeight
-                            visible: root.stripSingleLine || prefs.stripSeekEdge
-                            currentIndex: prefs.stripSeekEdge ? 1 : 0
-
-                            // The one-line arrangement: seek on its own row under
-                            // the combined Artist - Title line.
-                            ColumnLayout {
-                                id: stackedProgress
-                                Layout.fillWidth: true
-                                spacing: Math.round(4 * prefs.uiScale)
-
-                                SeekBar {
-                                    Layout.fillWidth: true
-                                    theme: theme
-                                    uiScale: prefs.uiScale
-                                    progress: root.progress
-                                    duration: root.duration
-                                    thickness: prefs.seekThickness
-                                    formatTime: root.formatTime
-                                    onSeekRequested: function (fraction) { root.seekToFraction(fraction) }
-                                }
-                                Text {
-                                    text: root.formatTime(root.elapsed) + " / " + root.formatTime(root.duration)
-                                    color: theme.muted
-                                    font.pixelSize: root.stripTimeFontPx
-                                }
-                            }
-
-                            // With the seek on the strip's top edge, the column
-                            // keeps only the clock. It reads exactly like the old
-                            // stacked time, minus the bar that moved up.
-                            Text {
-                                id: edgeClock
-                                Layout.fillWidth: true
-                                text: root.formatTime(root.elapsed) + " / " + root.formatTime(root.duration)
-                                color: theme.muted
-                                font.pixelSize: root.stripTimeFontPx
-                            }
-                        }
                     }
 
-                    // ---- transport + volume (bar mode) ----
+                    // ---- transport + volume ----
                     RowLayout {
                         visible: !root.stripEdgeMode
                         Layout.fillHeight: true

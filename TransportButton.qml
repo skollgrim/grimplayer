@@ -1,24 +1,10 @@
 pragma ComponentBehavior: Bound
 // Transport control in the now-playing strip.
 //
-// The icons are drawn as vector paths rather than picked from a Unicode symbol
-// or an emoji font. Both were the wrong tool here: the transport glyphs
-// (U+23EE/U+23ED and friends) fall back to whatever font happens to cover the
-// Private Use Area, so previous and next arrived as a chunky filled bar-and-
-// triangle pair while the rest of the row came from a text face at a different
-// weight. Emoji presentation made it worse -- the same codepoint renders as a
-// coloured emoji on one machine and as text on the next.
-//
-// One family, one grid, one stroke weight. Every path below is drawn on the same
-// 24x24 box with a 2px stroke, round caps and round joins, so the set reads as a
-// single design rather than six borrowed symbols.
-//
-// Each icon is one SVG path string carrying all of its subpaths, feeding a
-// single ShapePath. A Repeater would have been the obvious way to hold several
-// subpaths, but Repeater delegates must be Items and ShapePath is not one -- it
-// fails at runtime with "Delegate must be of Item type". Multiple move commands
-// in one path string get the same result for free, since a ShapePath carries
-// exactly one stroke and fill style anyway.
+// Icons are drawn as 24x24 SVG paths (2px stroke, round caps/joins) so the set
+// stays visually consistent across fonts/platforms (Unicode/emoji glyphs did not).
+// Each icon is one PathSvg in one ShapePath; a Repeater can't hold ShapePath
+// delegates because ShapePath is not an Item.
 import QtQuick
 import QtQuick.Shapes
 import qs.Commons
@@ -53,8 +39,8 @@ Item {
     property int iconSize: 16
     property real uiScale: 1.0
 
-    // The panel's colour tokens, injected. Fallbacks keep the button correct if
-    // it is ever placed outside the panel.
+    // The panel's colour tokens, injected. Fallbacks keep the button usable
+    // outside the panel.
     property var theme: null
     readonly property color colBackground: theme ? theme.background : Color.background
     readonly property color colForeground: theme ? theme.foreground : Color.foreground
@@ -63,29 +49,14 @@ Item {
     readonly property int glyphSize: Math.max(8, Math.round(iconSize * 1.6 * uiScale))
     readonly property int diameter: Math.max(16, Math.round(iconSize * (prominent ? 2.875 : 2.5) * uiScale))
 
-    // implicitWidth/Height, not width/height: these buttons live in a RowLayout,
-    // and a layout sizes its children from their implicit size and then
-    // overwrites width/height with it. Setting width alone therefore left the
-    // circle stuck at its default diameter while the glyph inside it scaled with
-    // iconSize, which is what made the ring around play look unrelated to the
-    // icon size slider.
+    // RowLayout sizes children by implicit size.
     implicitWidth: diameter
     implicitHeight: diameter
 
     readonly property int strokeWidth: 2
 
-    // The prominent button inverts, so its glyph has to as well. Declared on the
-    // root rather than on the Shape: ShapePath is a QObject rather than an Item,
-    // so `parent` does not resolve to the Shape that owns it and reads back
-    // undefined.
-    //
-    // A resting glyph is the theme foreground pulled part of the way toward the
-    // cover accent, rather than the bare foreground. On a plain theme that
-    // is imperceptible (foreground and accent are both cool and light); once a
-    // cover's palette is folded in it is what makes the transport carry the
-    // album's colour at rest instead of only when a toggle is engaged. The blend
-    // stops short of the accent itself so "engaged" (shuffle/repeat on) still
-    // reads as a distinct, louder state.
+    // Prominent (play/pause) inverts. Resting icons blend a bit toward accent so
+    // cover palettes tint the row subtly while active state remains distinct.
     readonly property color glyphColor: prominent
         ? root.colBackground
         : (active ? root.colAccent
@@ -93,15 +64,10 @@ Item {
                            : root.colForeground))
 
     readonly property var glyph: ({
-        // Bars sit at x=6/18 with the triangle filling the gap between them, so
-        // previous and next are the same drawing mirrored rather than two
-        // separate glyphs that happen to look similar.
         "previous": "M18 6 L18 18 L10 12 Z M6 6 L6 18",
         "next": "M6 6 L6 18 L14 12 Z M18 6 L18 18",
         "play": "M8.5 5.5 L18.5 12 L8.5 18.5 Z",
-        // Two bars with nothing inside them, so at the shared weight this reads
-        // thinner than the solid triangles beside it. Heavier by a notch, which
-        // matches their optical weight without breaking the shared geometry.
+        // Pause bars need a bit more stroke weight to match the triangles visually.
         "pause": "M9 7 L9 17 M15 7 L15 17",
         "shuffle": "M2 6 L8 6 L16 18 L22 18 M19 15 L22 18 L19 21 M2 18 L8 18 L16 6 L22 6 M19 3 L22 6 L19 9",
         "repeat": "M12 12 C9.8 8.8 8 7.5 6 7.5 C3.5 7.5 3.5 16.5 6 16.5 C8 16.5 9.8 15.2 12 12 C14.2 8.8 16 7.5 18 7.5 C20.5 7.5 20.5 16.5 18 16.5 C16 16.5 14.2 15.2 12 12"

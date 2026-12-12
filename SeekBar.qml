@@ -1,14 +1,9 @@
 pragma ComponentBehavior: Bound
 // The progress bar, as one control.
 //
-// Same reason as TransportRow and VolumeControl: the panel places the seek bar
-// in four arrangements (on the artist's line, stacked in the thin strip's
-// column, as the strip's own top boundary, and as the reduced footer's whole
-// band), and this is the one definition all of them use. It owns no state of
-// its own -- it draws whatever progress it is handed and reports the fraction a
-// drag lands on -- so the panel keeps its scrub-then-release model (one MPD
-// command per drag instead of one per pixel) and all placements behave
-// identically.
+// Used in multiple placements (inline row, strip edge, Only mode). It owns no
+// playback state: it renders progress and reports the fraction selected on
+// release/drag, so scrubbing stays consistent across layouts.
 import QtQuick
 import qs.Commons
 
